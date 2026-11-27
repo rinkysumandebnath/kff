@@ -85,6 +85,7 @@ a{color:var(--accent);text-decoration:none}
 .rounds-list{display:flex;flex-direction:column;gap:10px}
 .round-card{display:flex;flex-direction:column;gap:8px}
 .round-card.open{border-left:3px solid var(--accent)}
+.round-card.closed{border-left:3px solid var(--red)}
 .round-card.drawn{border-left:3px solid var(--gold)}
 .round-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .round-code{background:var(--accent);color:#000;padding:2px 8px;border-radius:6px;font-weight:800;font-size:12px}

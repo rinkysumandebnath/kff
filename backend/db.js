@@ -8,6 +8,22 @@ const USE_SUPABASE = !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE
 function uid() { return crypto.randomUUID(); }
 function nowIso() { return new Date().toISOString(); }
 function todayStr() { return new Date().toISOString().slice(0,10); }
+// Parse a draw time string (12h like "1:30", "10:00" or 24h "13:30") on a given date (YYYY-MM-DD) into a Date.
+function parseDrawDateTime(dateStr, timeStr) {
+  const m = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{2})$/);
+  if (!m) return null;
+  let hour = parseInt(m[1], 10);
+  const minute = parseInt(m[2], 10);
+  if (isNaN(hour) || isNaN(minute)) return null;
+  // 24h if hour >= 13; otherwise apply 12h heuristic for a daytime schedule
+  if (hour < 13) {
+    if (hour === 12) { /* noon */ }
+    else if (hour >= 10) { /* AM: 10, 11 */ }
+    else { hour += 12; } // 1-9 -> PM
+  }
+  const [y, mo, d] = dateStr.split('-').map(Number);
+  return new Date(y, mo - 1, d, hour, minute, 0, 0);
+}
 
 // ---------------- SQLite implementation ----------------
 class SqliteDB {
@@ -167,6 +183,13 @@ class SqliteDB {
   // rounds
   async ensureTodayRounds() {
     const date = todayStr();
+    // migrate old default bazi times to new ones (idempotent)
+    const oldTimes = ['10:30','12:00','1:30','3:00','4:30','6:00','7:30','9:00'];
+    const newTimes = ['10:00','11:30','1:00','2:30','4:00','5:30','7:00','8:30'];
+    for (let i = 0; i < 8; i++) {
+      this.db.prepare('UPDATE game_rounds SET draw_time=? WHERE round_code=? AND round_date=? AND draw_time IN (?,?,?,?,?,?,?,?)')
+        .run(newTimes[i], 'R' + (i + 1), date, ...oldTimes);
+    }
     const existing = this.db.prepare('SELECT COUNT(*) c FROM game_rounds WHERE round_date=?').get(date);
     if (existing.c > 0) return;
     const times = ['10:00','11:30','1:00','2:30','4:00','5:30','7:00','8:30'];
@@ -174,6 +197,18 @@ class SqliteDB {
     for (let i=0;i<8;i++){
       this.db.prepare('INSERT INTO game_rounds (round_code,round_name,round_date,draw_time,status,created_at) VALUES (?,?,?,?,?,?)')
         .run('R'+(i+1), names[i], date, times[i], 'open', nowIso());
+    }
+  }
+  async closeExpiredRounds() {
+    const date = todayStr();
+    const rows = this.db.prepare('SELECT id,round_code,draw_time,status,round_date FROM game_rounds WHERE round_date=?').all(date);
+    const now = new Date();
+    for (const r of (rows || [])) {
+      if (r.status !== 'open') continue;
+      const dt = parseDrawDateTime(r.round_date, r.draw_time);
+      if (dt && now >= dt) {
+        this.db.prepare('UPDATE game_rounds SET status=? WHERE id=?').run('closed', r.id);
+      }
     }
   }
   async listRounds({ date }) {
@@ -196,7 +231,7 @@ class SqliteDB {
   }
 
   async publishResult(roundId, { resultSingle, resultPatti, adminId }) {
-    const round = this.db.prepare('SELECT id,status,round_date FROM game_rounds WHERE id=?').get(roundId);
+    const round = this.db.prepare('SELECT id,status,round_date,draw_time FROM game_rounds WHERE id=?').get(roundId);
     if (!round) throw new Error('round not found');
     if (round.status === 'drawn') throw new Error('already drawn');
     const rs = String(resultSingle);
@@ -231,10 +266,13 @@ class SqliteDB {
   }
 
   async createPlay({ userId, roundId, playType, pick, points }) {
+    await this.closeExpiredRounds();
     // validate round open
-    const round = this.db.prepare('SELECT id,status,round_date FROM game_rounds WHERE id=?').get(roundId);
+    const round = this.db.prepare('SELECT id,status,round_date,draw_time FROM game_rounds WHERE id=?').get(roundId);
     if (!round) throw new Error('round not found');
     if (round.status !== 'open') throw new Error('round not open');
+    const rdt = parseDrawDateTime(round.roundDate || round.round_date, round.drawTime || round.draw_time);
+    if (rdt && new Date() >= rdt) throw new Error('round closed');
     // validate pick
     if (playType === 'single' && !/^\d$/.test(pick)) throw new Error('invalid single pick');
     if (playType === 'patti' && !/^\d{3}$/.test(pick)) throw new Error('invalid patti pick');
@@ -463,6 +501,16 @@ class SupabaseDB {
 
   async ensureTodayRounds() {
     const date = todayStr();
+    const oldTimes = ['10:30','12:00','1:30','3:00','4:30','6:00','7:30','9:00'];
+    const newTimes = ['10:00','11:30','1:00','2:30','4:00','5:30','7:00','8:30'];
+    for (let i = 0; i < 8; i++) {
+      try {
+        const rows = await this._req('GET', 'game_rounds', { query: `?round_code=eq.R${i+1}&round_date=eq.${date}&draw_time=in.(${oldTimes.map(encodeURIComponent).join(',')})&select=id` });
+        for (const r of (rows || [])) {
+          await this._req('PATCH', 'game_rounds', { query: `?id=eq.${encodeURIComponent(r.id)}`, body: { draw_time: newTimes[i] } });
+        }
+      } catch (e) {}
+    }
     const existing = await this._req('GET', 'game_rounds', { query: `?round_date=eq.${date}&select=id` });
     if (existing && existing.length) return;
     const times = ['10:00','11:30','1:00','2:30','4:00','5:30','7:00','8:30'];
@@ -470,6 +518,19 @@ class SupabaseDB {
     for (let i=0;i<8;i++){
       await this._req('POST', 'game_rounds', { body: { round_code:'R'+(i+1), round_name:names[i], round_date:date, draw_time:times[i], status:'open', created_at: nowIso() } });
     }
+  }
+  async closeExpiredRounds() {
+    const date = todayStr();
+    try {
+      const rows = await this._req('GET', 'game_rounds', { query: `?round_date=eq.${date}&status=eq.open&select=id,round_code,draw_time,round_date` });
+      const now = new Date();
+      for (const r of (rows || [])) {
+        const dt = parseDrawDateTime(r.round_date, r.draw_time);
+        if (dt && now >= dt) {
+          await this._req('PATCH', 'game_rounds', { query: `?id=eq.${encodeURIComponent(r.id)}`, body: { status: 'closed' } });
+        }
+      }
+    } catch (e) {}
   }
   async listRounds({ date }) {
     const d = date || todayStr();
@@ -522,9 +583,12 @@ class SupabaseDB {
     return { roundId, resultSingle: rs, resultPatti: rj, settled: (plays||[]).length };
   }
   async createPlay({ userId, roundId, playType, pick, points }) {
+    await this.closeExpiredRounds();
     const round = await this.getRound(roundId);
     if (!round) throw new Error('round not found');
     if (round.status !== 'open') throw new Error('round not open');
+    const rdt = parseDrawDateTime(round.roundDate || round.round_date, round.drawTime || round.draw_time);
+    if (rdt && new Date() >= rdt) throw new Error('round closed');
     if (playType === 'single' && !/^\d$/.test(pick)) throw new Error('invalid single pick');
     if (playType === 'patti' && !/^\d{3}$/.test(pick)) throw new Error('invalid patti pick');
     const pts = parseInt(points);

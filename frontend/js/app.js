@@ -377,11 +377,12 @@ async function renderResults(c){
     <div class="results-list">
       ${results.length ? results.map(res=>`
         <div class="result-card">
-          <div class="result-head">${res.roundCode} - ${escapeHtml(res.roundName)} <span class="muted">${res.roundDate} ${res.drawTime}</span></div>
+          <div class="result-head">${res.roundCode} - ${escapeHtml(res.roundName)} <span class="muted">${res.roundDate} (Draw: ${res.drawTime})</span></div>
           <div class="result-nums">
             <div class="num-card single"><span class="label">Single</span><span class="num">${res.resultSingle}</span></div>
             <div class="num-card patti"><span class="label">Patti</span><span class="num">${res.resultPatti}</span></div>
           </div>
+          <div class="muted small" style="margin-top:8px">Result published: ${res.publishedAt ? new Date(res.publishedAt).toLocaleString() : '-'}</div>
         </div>
       `).join('') : '<div class="empty">No results published yet.</div>'}
     </div>

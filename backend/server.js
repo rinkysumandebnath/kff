@@ -127,6 +127,7 @@ const server = http.createServer(async (req, res) => {
       // rounds list
       if (pathname === '/api/rounds' && req.method === 'GET') {
         await db.ensureTodayRounds();
+        await db.closeExpiredRounds();
         const date = url.searchParams.get('date') || undefined;
         const rounds = await db.listRounds({ date });
         return send(res, 200, { rounds });
