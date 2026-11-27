@@ -7,22 +7,26 @@ const USE_SUPABASE = !!(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE
 
 function uid() { return crypto.randomUUID(); }
 function nowIso() { return new Date().toISOString(); }
-function todayStr() { return new Date().toISOString().slice(0,10); }
-// Parse a draw time string (12h like "1:30", "10:00" or 24h "13:30") on a given date (YYYY-MM-DD) into a Date.
+const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
+function istNow() { return new Date(Date.now() + IST_OFFSET_MS); }
+function todayStr() { return istNow().toISOString().slice(0,10); }
+// Parse a draw time string (12h like "1:30", "10:00" or 24h "13:30") on a given IST date (YYYY-MM-DD) into a UTC Date.
 function parseDrawDateTime(dateStr, timeStr) {
   const m = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{2})$/);
   if (!m) return null;
   let hour = parseInt(m[1], 10);
   const minute = parseInt(m[2], 10);
   if (isNaN(hour) || isNaN(minute)) return null;
-  // 24h if hour >= 13; otherwise apply 12h heuristic for a daytime schedule
+  // 24h if hour >= 13; otherwise apply 12h heuristic for a daytime schedule (IST)
   if (hour < 13) {
     if (hour === 12) { /* noon */ }
     else if (hour >= 10) { /* AM: 10, 11 */ }
     else { hour += 12; } // 1-9 -> PM
   }
   const [y, mo, d] = dateStr.split('-').map(Number);
-  return new Date(y, mo - 1, d, hour, minute, 0, 0);
+  // construct as IST then convert to UTC
+  const utcMs = Date.UTC(y, mo - 1, d, hour, minute, 0, 0) - IST_OFFSET_MS;
+  return new Date(utcMs);
 }
 
 // ---------------- SQLite implementation ----------------

@@ -185,7 +185,7 @@ async function renderUserDashboard(c){
 }
 function roundCard(r){
   const statusClass = r.status==='drawn' ? 'drawn' : 'open';
-  const result = r.status==='drawn' ? `<div class="result-badge">Result: <strong>${r.resultSingle}</strong> / <strong>${r.resultPatti}</strong></div>` : `<button class="btn small primary play-btn" data-id="${r.id}">Play</button>`;
+  const result = r.status==='drawn' ? `<div class="result-badge">Result: <strong>${r.resultSingle}</strong> / <strong>${r.resultPatti}</strong></div>` : (r.status==='open' ? `<button class="btn small primary play-btn" data-id="${r.id}">Play</button>` : `<div class="result-badge" style="border-color:var(--red);color:var(--red)">Closed</div>`);
   return `<div class="round-card ${statusClass}">
     <div class="round-head"><span class="round-code">${r.roundCode}</span><span class="round-name">${escapeHtml(r.roundName)}</span><span class="round-time">${r.drawTime}</span></div>
     <div class="round-status">${r.status.toUpperCase()}</div>
