@@ -755,13 +755,23 @@ async function downloadCsv(path, filename){
   try {
     const res = await fetch((window.FATAFAT_API_BASE||'')+path, { headers: { 'Authorization': 'Bearer ' + API.getToken() } });
     if (!res.ok) throw new Error('Download failed');
-    const blob = await res.blob();
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url; a.download = filename;
-    document.body.appendChild(a); a.click(); a.remove();
-    URL.revokeObjectURL(url);
-  } catch(e){ toast(e.message,'error'); }
+    const text = await res.text();
+    const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+    if (isNative) {
+      const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
+      const { Share } = await import('@capacitor/share');
+      await Filesystem.writeFile({ path: filename, data: text, directory: Directory.Documents, encoding: Encoding.UTF8 });
+      await Share.share({ title: filename, text: filename, url: (await Filesystem.getUri({ path: filename, directory: Directory.Documents })).uri, dialogTitle: 'Save CSV' });
+      toast('CSV saved to Documents', 'success');
+    } else {
+      const blob = new Blob([text], { type: 'text/csv' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+  } catch(e){ toast(e.message,'error'); console.error(e); }
 }
 async function renderAdminSettings(c){
   c.innerHTML = `
