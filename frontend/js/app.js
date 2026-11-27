@@ -95,7 +95,7 @@ function renderNav(){
   const items = navItems();
   const sidebar = $('#nav-main');
   sidebar.innerHTML = items.map(i=>`<button class="nav-item ${state.route===i.id?'active':''}" data-route="${i.id}">${i.icon} ${i.label}</button>`).join('');
-  $$('.nav-item', sidebar).forEach(b=> b.onclick = ()=> navigate(b.dataset.route));
+  $$('.nav-item', sidebar).forEach(b=> b.onclick = ()=> { navigate(b.dataset.route); if (window.innerWidth < 768) $('#sidebar').classList.remove('open'); });
   const bn = $('#bottom-nav');
   bn.innerHTML = items.slice(0,5).map(i=>`<button class="bn-item ${state.route===i.id?'active':''}" data-route="${i.id}"><span class="bn-icon">${i.icon}</span><span class="bn-label">${i.label}</span></button>`).join('');
   $$('.bn-item', bn).forEach(b=> b.onclick = ()=> navigate(b.dataset.route));
@@ -826,7 +826,14 @@ document.addEventListener('DOMContentLoaded', ()=>{
   $('#form-user-login').addEventListener('submit', e=>{ e.preventDefault(); doUserLogin(); });
   $('#form-admin-login').addEventListener('submit', e=>{ e.preventDefault(); doAdminLogin(); });
   $('#logout-btn').onclick = logout;
-  $('#menu-toggle').onclick = ()=> $('#sidebar').classList.toggle('open');
+  $('#menu-toggle').onclick = (e)=> { e.stopPropagation(); $('#sidebar').classList.toggle('open'); };
+  document.addEventListener('click', (e)=>{
+    const sidebar = $('#sidebar');
+    const toggle = $('#menu-toggle');
+    if (window.innerWidth < 768 && sidebar && sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== toggle) {
+      sidebar.classList.remove('open');
+    }
+  });
 
   // restore session
   const tok = API.getToken();
