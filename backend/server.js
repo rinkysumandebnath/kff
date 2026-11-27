@@ -282,21 +282,21 @@ const server = http.createServer(async (req, res) => {
         const r = await db.listUsers({ q: '', limit: 100000, offset: 0 });
         let csv = 'User ID,Display Name,Status,Balance,Created At\n';
         for (const u of r.users) csv += `${u.id},${JSON.stringify(u.displayName)},${u.status},${u.balance},${u.createdAt}\n`;
-        res.writeHead(200, { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="users.csv"' });
+        res.writeHead(200, { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="users.csv"', 'Access-Control-Allow-Origin': '*' });
         res.end(csv); return;
       }
       if (pathname === '/api/admin/export/plays.csv' && req.method === 'GET') {
         const plays = await db.listPlays({});
         let csv = 'Play ID,User ID,Round,Type,Pick,Points,Status,Payout,Created At\n';
         for (const p of plays) csv += `${p.id},${p.userId},${p.roundCode||p.roundId},${p.playType},${p.pick},${p.points},${p.status},${p.payout},${p.createdAt}\n`;
-        res.writeHead(200, { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="plays.csv"' });
+        res.writeHead(200, { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="plays.csv"', 'Access-Control-Allow-Origin': '*' });
         res.end(csv); return;
       }
       if (pathname === '/api/admin/export/transactions.csv' && req.method === 'GET') {
         const txs = await db.listTransactions({});
         let csv = 'Transaction ID,User ID,Type,Amount,Prev Balance,New Balance,Note,Date\n';
         for (const t of txs) csv += `${t.id},${t.userId},${t.type},${t.amount},${t.prevBalance},${t.newBalance},${JSON.stringify(t.adminNote||'')},${t.createdAt}\n`;
-        res.writeHead(200, { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="transactions.csv"' });
+        res.writeHead(200, { 'Content-Type': 'text/csv', 'Content-Disposition': 'attachment; filename="transactions.csv"', 'Access-Control-Allow-Origin': '*' });
         res.end(csv); return;
       }
 

@@ -169,7 +169,7 @@ class SqliteDB {
     const date = todayStr();
     const existing = this.db.prepare('SELECT COUNT(*) c FROM game_rounds WHERE round_date=?').get(date);
     if (existing.c > 0) return;
-    const times = ['10:30','12:00','1:30','3:00','4:30','6:00','7:30','9:00'];
+    const times = ['10:00','11:30','1:00','2:30','4:00','5:30','7:00','8:30'];
     const names = ['Bazi 1','Bazi 2','Bazi 3','Bazi 4','Bazi 5','Bazi 6','Bazi 7','Bazi 8'];
     for (let i=0;i<8;i++){
       this.db.prepare('INSERT INTO game_rounds (round_code,round_name,round_date,draw_time,status,created_at) VALUES (?,?,?,?,?,?)')
@@ -465,7 +465,7 @@ class SupabaseDB {
     const date = todayStr();
     const existing = await this._req('GET', 'game_rounds', { query: `?round_date=eq.${date}&select=id` });
     if (existing && existing.length) return;
-    const times = ['10:30','12:00','1:30','3:00','4:30','6:00','7:30','9:00'];
+    const times = ['10:00','11:30','1:00','2:30','4:00','5:30','7:00','8:30'];
     const names = ['Bazi 1','Bazi 2','Bazi 3','Bazi 4','Bazi 5','Bazi 6','Bazi 7','Bazi 8'];
     for (let i=0;i<8;i++){
       await this._req('POST', 'game_rounds', { body: { round_code:'R'+(i+1), round_name:names[i], round_date:date, draw_time:times[i], status:'open', created_at: nowIso() } });
