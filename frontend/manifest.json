@@ -1,0 +1,8 @@
+{
+  "name": "Kolkata Fatafat Virtual Game",
+  "short_name": "KF Virtual",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0a1628",
+  "theme_color": "#0a1628"
+}
