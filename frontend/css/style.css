@@ -41,7 +41,7 @@ a{color:var(--accent);text-decoration:none}
 .error{margin-top:10px;color:var(--red);font-size:13px}
 
 /* App shell */
-#view-app{display:flex;flex-direction:column}
+#view-app{display:flex;flex-direction:column;height:100vh;height:100dvh;overflow:hidden}
 .sidebar{position:fixed;left:0;top:0;bottom:0;width:240px;background:var(--bg-2);border-right:1px solid var(--line);padding:16px;display:flex;flex-direction:column;gap:8px;z-index:40;transform:translateX(-100%);transition:.2s}
 .sidebar.open{transform:translateX(0)}
 .sidebar .brand.small{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -49,7 +49,7 @@ a{color:var(--accent);text-decoration:none}
 .nav-item{display:block;width:100%;text-align:left;padding:10px 12px;border:none;background:transparent;color:var(--text);border-radius:8px;cursor:pointer;font-size:14px;margin-bottom:4px}
 .nav-item.active,.nav-item:hover{background:var(--card);color:var(--accent)}
 #logout-btn{margin-top:auto}
-.main{flex:1;display:flex;flex-direction:column;min-height:100vh}
+.main{flex:1;display:flex;flex-direction:column;min-height:0;overflow-y:auto}
 .topbar{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;background:var(--bg-2);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:30}
 .topbar h2{flex:1;font-size:18px}
 .chip{background:var(--card);padding:6px 12px;border-radius:20px;font-size:13px;font-weight:700;color:var(--accent);border:1px solid var(--line)}
@@ -69,7 +69,7 @@ a{color:var(--accent);text-decoration:none}
 }
 
 /* Cards */
-.card,.hero-card,.round-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:12px}
+.card,.hero-card,.round-card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px;margin-bottom:10px}
 .hero-card{background:linear-gradient(135deg,#112240,#1a3a6b);text-align:center;padding:24px}
 .hero-card h3{margin-bottom:8px}
 .balance-big{font-size:42px;font-weight:800;color:var(--neon);text-shadow:0 0 16px rgba(57,255,20,.4)}

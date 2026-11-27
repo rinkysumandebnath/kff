@@ -758,10 +758,14 @@ async function downloadCsv(path, filename){
     const text = await res.text();
     const isNative = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
     if (isNative) {
-      const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
-      const { Share } = await import('@capacitor/share');
+      const Cap = window.Capacitor;
+      const Filesystem = Cap.Plugins.Filesystem;
+      const Share = Cap.Plugins.Share;
+      const Directory = { Documents: 'DOCUMENTS' };
+      const Encoding = { UTF8: 'utf8' };
       await Filesystem.writeFile({ path: filename, data: text, directory: Directory.Documents, encoding: Encoding.UTF8 });
-      await Share.share({ title: filename, text: filename, url: (await Filesystem.getUri({ path: filename, directory: Directory.Documents })).uri, dialogTitle: 'Save CSV' });
+      const uriRes = await Filesystem.getUri({ path: filename, directory: Directory.Documents });
+      await Share.share({ title: filename, text: filename, url: uriRes.uri, dialogTitle: 'Save CSV' });
       toast('CSV saved to Documents', 'success');
     } else {
       const blob = new Blob([text], { type: 'text/csv' });
@@ -837,6 +841,8 @@ document.addEventListener('DOMContentLoaded', ()=>{
   $('#form-user-login').addEventListener('submit', e=>{ e.preventDefault(); doUserLogin(); });
   $('#form-admin-login').addEventListener('submit', e=>{ e.preventDefault(); doAdminLogin(); });
   $('#logout-btn').onclick = logout;
+  const topLogout = $('#top-logout-btn');
+  if (topLogout) topLogout.onclick = logout;
   $('#menu-toggle').onclick = (e)=> { e.stopPropagation(); $('#sidebar').classList.toggle('open'); };
   document.addEventListener('click', (e)=>{
     const sidebar = $('#sidebar');
