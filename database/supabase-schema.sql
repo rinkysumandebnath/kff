@@ -66,7 +66,7 @@ create table if not exists public.game_plays (
   play_uid text not null unique,
   user_id text not null references public.users(id) on delete cascade,
   round_id uuid not null references public.game_rounds(id) on delete cascade,
-  play_type text not null check (play_type in ('single','patti')),"
+  play_type text not null check (play_type in ('single','patti')),
   pick text not null,
   points bigint not null,
   status text not null default 'pending' check (status in ('pending','won','lost','cancelled')),
@@ -107,14 +107,17 @@ alter table public.game_plays enable row level security;
 alter table public.game_rounds enable row level security;
 alter table public.game_results enable row level security;
 
--- Policies: users can read their own row
-create policy "users read own" on public.users for select using (id = current_setting('app.user_id', true));
-create policy "wallets read own" on public.wallets for select using (user_id = current_setting('app.user_id', true));
-create policy "tx read own" on public.points_transactions for select using (user_id = current_setting('app.user_id', true));
-create policy "plays read own" on public.game_plays for select using (user_id = current_setting('app.user_id', true));
--- rounds & results readable by all authenticated
-create policy "rounds read all" on public.game_rounds for select using (true);
-create policy "results read all" on public.game_results for select using (true);
+-- RLS policies are intentionally minimal: with RLS enabled and no permissive
+-- policies, direct (anon/authenticated) access is denied by default.
+-- All reads/writes happen through the backend using the service role key,
+-- which bypasses RLS. This keeps point changes and private data server-controlled.
+
+-- Grant privileges to service_role (needed when tables are created via SQL Editor)
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant all on all functions in schema public to service_role;
+alter default privileges in schema public grant all on tables to service_role;
+alter default privileges in schema public grant all on sequences to service_role;
 
 -- Note: all writes are performed by the backend using the service role key,
 -- which bypasses RLS. The policies above protect direct client access.
