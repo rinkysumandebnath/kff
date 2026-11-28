@@ -69,7 +69,7 @@ a{color:var(--accent);text-decoration:none}
 .mobile-only{display:block}
 @media(min-width:768px){
   .mobile-only{display:none}
-  .sidebar{transform:translateX(0)}
+  .sidebar{transform:translateX(0);visibility:visible;pointer-events:auto;left:0}
   .main{margin-left:240px}
   .content{padding:24px}
 }
