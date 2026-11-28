@@ -143,7 +143,7 @@ function startPolling(){
   if (state.route !== 'dashboard' && state.route !== 'game') return;
   // instant client-side check every 1s
   window._instantInterval = setInterval(()=>{
-    if (state.route !== 'dashboard' && state.route !== 'game') { clearInterval(window._instantInterval); window._instantInterval=null; return; }
+    if (state.route !== 'dashboard' && state.route !== 'game' && state.route !== 'rounds') { clearInterval(window._instantInterval); window._instantInterval=null; return; }
     const now = new Date();
     // dashboard: mark expired open rounds as closed in DOM instantly
     if (state.route === 'dashboard') {
@@ -161,6 +161,21 @@ function startPolling(){
           if (resultSlot && resultSlot.parentElement) {
             resultSlot.outerHTML = '<div class="result-badge" style="border-color:var(--red);color:var(--red)">Closed</div>';
           }
+        }
+      });
+    }
+    // admin rounds: mark expired open rounds as closed in DOM instantly
+    if (state.route === 'rounds') {
+      document.querySelectorAll('.round-card[data-status="open"]').forEach(card=>{
+        const rd = card.getAttribute('data-round-date');
+        const dt = card.getAttribute('data-draw-time');
+        const d = parseDrawDateTimeJS(rd, dt);
+        if (d && now >= d) {
+          card.setAttribute('data-status','closed');
+          card.classList.remove('open');
+          card.classList.add('closed');
+          const statusEl = card.querySelector('.round-status');
+          if (statusEl) statusEl.textContent = 'CLOSED';
         }
       });
     }
@@ -215,6 +230,7 @@ function enterApp(){
   $('#page-title').textContent = 'Dashboard';
   renderNav();
   renderContent();
+  startPolling();
 }
 function updateBalanceChip(){
   const chip = $('#balance-chip');
@@ -801,7 +817,7 @@ async function renderAdminRounds(c){
     <h3 class="section-title">Rounds & Results</h3>
     <div class="rounds-list">
       ${rounds.map(rd=>`
-        <div class="round-card ${rd.status}">
+        <div class="round-card ${rd.status}" data-round-id="${rd.id}" data-round-date="${rd.roundDate}" data-draw-time="${rd.drawTime}" data-status="${rd.status}">
           <div class="round-head">
             <span class="round-code">${rd.roundCode}</span>
             <span class="round-name">${escapeHtml(rd.roundName)}</span>
