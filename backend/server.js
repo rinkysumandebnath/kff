@@ -37,8 +37,25 @@ const ADMIN_DEFAULT_PASS = 'admin123';
   await db.ensureTodayRounds();
   await db.closeExpiredRounds();
   await db.cleanupOldPlays();
-  // daily cleanup of play history older than 7 days
-  setInterval(() => { db.cleanupOldPlays().catch(()=>{}); }, 24*60*60*1000);
+  // weekly cleanup of play history older than 7 days: every Sunday 23:50 IST
+  function scheduleWeeklyCleanup() {
+    const now = new Date();
+    const istNow = new Date(now.getTime() + 5.5*60*60*1000);
+    const day = istNow.getUTCDay(); // 0 = Sunday
+    // days until next Sunday (0 if today is Sunday and time not passed yet)
+    let daysUntil = (7 - day) % 7;
+    const targetUtcMsForToday = Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate(), 23, 50, 0, 0) - 5.5*60*60*1000;
+    if (daysUntil === 0 && targetUtcMsForToday <= now.getTime()) {
+      daysUntil = 7; // next Sunday
+    }
+    const nextTargetUtc = targetUtcMsForToday + daysUntil * 24 * 60 * 60 * 1000;
+    const delay = Math.max(1000, nextTargetUtc - now.getTime());
+    setTimeout(() => {
+      db.cleanupOldPlays().catch(()=>{});
+      scheduleWeeklyCleanup();
+    }, delay);
+  }
+  scheduleWeeklyCleanup();
 })();
 
 function hashPassword(password, salt) { return crypto.scryptSync(password, salt, 64).toString('hex'); }
