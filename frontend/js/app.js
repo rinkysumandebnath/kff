@@ -78,6 +78,7 @@ function navItems(){
     { id:'users', label:'Users', icon:'👥' },
     { id:'plays', label:'All Plays', icon:'🎮' },
     { id:'rounds', label:'Rounds & Results', icon:'🎯' },
+    { id:'old-results', label:'Old Results', icon:'📜' },
     { id:'transactions', label:'Transactions', icon:'💳' },
     { id:'export', label:'Export CSV', icon:'⬇️' },
     { id:'settings', label:'Settings', icon:'⚙️' },
@@ -86,6 +87,7 @@ function navItems(){
     { id:'dashboard', label:'Home', icon:'🏠' },
     { id:'game', label:'Play', icon:'🎲' },
     { id:'results', label:'Results', icon:'🎯' },
+    { id:'old-results', label:'Old Results', icon:'📜' },
     { id:'history', label:'History', icon:'📜' },
     { id:'points', label:'Points', icon:'💳' },
     { id:'profile', label:'Profile', icon:'👤' },
@@ -140,6 +142,7 @@ const userViews = {
   dashboard: renderUserDashboard,
   game: renderGame,
   results: renderResults,
+  'old-results': renderOldResults,
   history: renderHistory,
   points: renderPoints,
   profile: renderProfile,
@@ -149,6 +152,7 @@ const adminViews = {
   users: renderAdminUsers,
   plays: renderAdminPlays,
   rounds: renderAdminRounds,
+  'old-results': renderOldResults,
   transactions: renderAdminTransactions,
   export: renderAdminExport,
   settings: renderAdminSettings,
@@ -369,6 +373,37 @@ function renderPickArea(type){
 }
 function getPick(type){ return null; }
 
+async function renderOldResults(c){
+  const r = await API.api('/api/old-results');
+  const results = r.results || [];
+  const byDate = {};
+  for (const res of results) {
+    if (!byDate[res.roundDate]) byDate[res.roundDate] = {};
+    byDate[res.roundDate][res.roundCode] = res;
+  }
+  const dates = Object.keys(byDate).sort().reverse();
+  const bazis = ['R1','R2','R3','R4','R5','R6','R7','R8'];
+  c.innerHTML = `
+    <h3 class="section-title">Old Results</h3>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Date</th>${bazis.map(b=>`<th>${b}</th>`).join('')}</tr></thead>
+        <tbody>
+          ${dates.map(d=>`
+            <tr>
+              <td><strong>${d}</strong></td>
+              ${bazis.map(b=>{
+                const res = byDate[d][b];
+                return `<td>${res ? (res.resultSingle + '/' + res.resultPatti) : '-'}</td>`;
+              }).join('')}
+            </tr>
+          `).join('') || '<tr><td colspan="9" class="empty">No old results yet.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+    <div class="notice small">Virtual points only. Entertainment & practice.</div>
+  `;
+}
 async function renderResults(c){
   const r = await API.api('/api/results');
   const results = r.results || [];

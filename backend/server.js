@@ -173,6 +173,10 @@ const server = http.createServer(async (req, res) => {
         const drawn = rounds.filter(r => r.status === 'drawn');
         return send(res, 200, { results: drawn });
       }
+      if (pathname === '/api/old-results' && req.method === 'GET') {
+        const results = await db.listAllResults();
+        return send(res, 200, { results });
+      }
 
       // profile
       if (pathname === '/api/profile' && req.method === 'GET') {

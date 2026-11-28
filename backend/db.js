@@ -203,6 +203,10 @@ class SqliteDB {
         .run('R'+(i+1), names[i], date, times[i], 'open', nowIso());
     }
   }
+  async listAllResults() {
+    const rows = this.db.prepare("SELECT * FROM game_rounds WHERE status='drawn' ORDER BY round_date DESC, round_code").all();
+    return rows.map(r=>({id:r.id,roundCode:r.round_code,roundName:r.round_name,roundDate:r.round_date,drawTime:r.draw_time,status:r.status,resultSingle:r.result_single,resultPatti:r.result_patti,publishedAt:r.published_at}));
+  }
   async closeExpiredRounds() {
     const date = todayStr();
     const rows = this.db.prepare('SELECT id,round_code,draw_time,status,round_date FROM game_rounds WHERE round_date=?').all(date);
@@ -522,6 +526,10 @@ class SupabaseDB {
     for (let i=0;i<8;i++){
       await this._req('POST', 'game_rounds', { body: { round_code:'R'+(i+1), round_name:names[i], round_date:date, draw_time:times[i], status:'open', created_at: nowIso() } });
     }
+  }
+  async listAllResults() {
+    const rows = await this._req('GET', 'game_rounds', { query: "?status=eq.drawn&select=*&order=round_date.desc,round_code" });
+    return (rows || []).map(r=>({id:r.id,roundCode:r.round_code,roundName:r.round_name,roundDate:r.round_date,drawTime:r.draw_time,status:r.status,resultSingle:r.result_single,resultPatti:r.result_patti,publishedAt:r.published_at}));
   }
   async closeExpiredRounds() {
     const date = todayStr();
