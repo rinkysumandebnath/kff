@@ -911,12 +911,12 @@ async function downloadCsv(path, filename){
       const Cap = window.Capacitor;
       const Filesystem = Cap.Plugins.Filesystem;
       const Share = Cap.Plugins.Share;
-      const Directory = { Documents: 'DOCUMENTS' };
+      const Directory = { Cache: 'CACHE' };
       const Encoding = { UTF8: 'utf8' };
-      await Filesystem.writeFile({ path: filename, data: text, directory: Directory.Documents, encoding: Encoding.UTF8 });
-      const uriRes = await Filesystem.getUri({ path: filename, directory: Directory.Documents });
+      await Filesystem.writeFile({ path: filename, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
+      const uriRes = await Filesystem.getUri({ path: filename, directory: Directory.Cache });
       await Share.share({ title: filename, text: filename, url: uriRes.uri, dialogTitle: 'Save CSV' });
-      toast('CSV saved to Documents', 'success');
+      toast('CSV ready to save/share', 'success');
     } else {
       const blob = new Blob([text], { type: 'text/csv' });
       const url = URL.createObjectURL(blob);
