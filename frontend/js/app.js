@@ -14,6 +14,22 @@ function toast(msg, type=''){
 }
 
 function money(n){ return (n ?? 0).toLocaleString(); }
+const IST_OFFSET_MS = 5.5*60*60*1000;
+function parseDrawDateTimeJS(dateStr, timeStr){
+  const m = String(timeStr||'').trim().match(/^(\\d{1,2}):(\\d{2})$/);
+  if (!m) return null;
+  let hour = parseInt(m[1],10);
+  const minute = parseInt(m[2],10);
+  if (isNaN(hour)||isNaN(minute)) return null;
+  if (hour < 13) {
+    if (hour === 12) {}
+    else if (hour >= 10) {}
+    else { hour += 12; }
+  }
+  const [y,mo,d] = dateStr.split('-').map(Number);
+  const utcMs = Date.UTC(y, mo-1, d, hour, minute, 0, 0) - IST_OFFSET_MS;
+  return new Date(utcMs);
+}
 
 function showModal(title, bodyHtml, onConfirm){
   $('#modal-title').textContent = title;
@@ -119,6 +135,77 @@ function navigate(route){
   $('#page-title').textContent = route.charAt(0).toUpperCase()+route.slice(1);
   renderNav();
   renderContent();
+  startPolling();
+}
+function startPolling(){
+  if (window._pollInterval) clearInterval(window._pollInterval);
+  if (window._instantInterval) clearInterval(window._instantInterval);
+  if (state.route !== 'dashboard' && state.route !== 'game') return;
+  // instant client-side check every 1s
+  window._instantInterval = setInterval(()=>{
+    if (state.route !== 'dashboard' && state.route !== 'game') { clearInterval(window._instantInterval); window._instantInterval=null; return; }
+    const now = new Date();
+    // dashboard: mark expired open rounds as closed in DOM instantly
+    if (state.route === 'dashboard') {
+      document.querySelectorAll('.round-card[data-status="open"]').forEach(card=>{
+        const rd = card.getAttribute('data-round-date');
+        const dt = card.getAttribute('data-draw-time');
+        const d = parseDrawDateTimeJS(rd, dt);
+        if (d && now >= d) {
+          card.setAttribute('data-status','closed');
+          card.classList.remove('open');
+          card.classList.add('closed');
+          const statusEl = card.querySelector('.round-status');
+          if (statusEl) statusEl.textContent = 'CLOSED';
+          const resultSlot = card.querySelector('.play-btn');
+          if (resultSlot && resultSlot.parentElement) {
+            resultSlot.outerHTML = '<div class="result-badge" style="border-color:var(--red);color:var(--red)">Closed</div>';
+          }
+        }
+      });
+    }
+    // game page: remove closed rounds from dropdown
+    if (state.route === 'game') {
+      const sel = document.getElementById('play-round');
+      if (sel) {
+        [...sel.options].forEach(opt=>{
+          // can't determine draw time from option; rely on backend poll
+        });
+      }
+    }
+    // game page: update dropdown
+    if (state.route === 'game') {
+      const sel = document.getElementById('play-round');
+      if (sel) {
+        [...sel.options].forEach(opt=>{
+          // can't easily know draw time here; rely on backend poll
+        });
+      }
+    }
+  }, 1000);
+  // backend sync every 8s
+  window._pollInterval = setInterval(async ()=>{
+    if (state.route !== 'dashboard' && state.route !== 'game') { clearInterval(window._pollInterval); window._pollInterval=null; return; }
+    try {
+      if (state.route === 'dashboard') {
+        const rounds = await API.api('/api/rounds');
+        const sig = (rounds.rounds||[]).map(r=>r.id+':'+r.status).join(',');
+        if (sig !== state._roundSig) { state._roundSig = sig; renderContent(); }
+      } else if (state.route === 'game') {
+        const rounds = await API.api('/api/rounds');
+        const openRounds = (rounds.rounds||[]).filter(r=>r.status==='open');
+        const sel = document.getElementById('play-round');
+        if (sel) {
+          const cur = sel.value;
+          const newOpts = openRounds.map(r=>`<option value="${r.id}" ${r.id==cur?'selected':''}>${r.roundCode} - ${r.roundName} (${r.drawTime})</option>`).join('');
+          if (sel.innerHTML !== newOpts) {
+            sel.innerHTML = newOpts;
+            if (!openRounds.find(r=>r.id==cur) && openRounds.length) sel.value = openRounds[0].id;
+          }
+        }
+      }
+    } catch(e){}
+  }, 8000);
 }
 function enterApp(){
   $('#view-login').classList.add('hidden');
@@ -202,7 +289,7 @@ async function renderUserDashboard(c){
 function roundCard(r){
   const statusClass = r.status==='drawn' ? 'drawn' : 'open';
   const result = r.status==='drawn' ? `<div class="result-badge">Result: <strong>${r.resultSingle}</strong> / <strong>${r.resultPatti}</strong></div>` : (r.status==='open' ? `<button class="btn small primary play-btn" data-id="${r.id}">Play</button>` : `<div class="result-badge" style="border-color:var(--red);color:var(--red)">Closed</div>`);
-  return `<div class="round-card ${statusClass}">
+  return `<div class="round-card ${statusClass}" data-round-id="${r.id}" data-round-date="${r.roundDate}" data-draw-time="${r.drawTime}" data-status="${r.status}">
     <div class="round-head"><span class="round-code">${r.roundCode}</span><span class="round-name">${escapeHtml(r.roundName)}</span><span class="round-time">${r.drawTime}</span></div>
     <div class="round-status">${r.status.toUpperCase()}</div>
     ${result}
