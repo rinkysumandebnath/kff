@@ -335,21 +335,7 @@ async function renderGame(c){
       <div id="pick-area"></div>
       <p class="muted small">Patti: enter multiple numbers separated by commas (e.g. 123,234,345).</p>
       <label>Virtual Points to use (per bet)</label>
-      <select id="play-points">
-        <option value="10">10</option>
-        <option value="15">15</option>
-        <option value="20">20</option>
-        <option value="25">25</option>
-        <option value="30">30</option>
-        <option value="40">40</option>
-        <option value="50">50</option>
-        <option value="60">60</option>
-        <option value="70">70</option>
-        <option value="75">75</option>
-        <option value="80">80</option>
-        <option value="90">90</option>
-        <option value="100">100</option>
-      </select>
+      <div id="points-area"></div>
       <div class="muted small">Single pays 9x, Patti pays 100x on a win.</div>
       <div class="row">
         <button id="add-slip-btn" class="btn primary">Add to Bet Slip</button>
@@ -375,9 +361,11 @@ async function renderGame(c){
       playType = b.dataset.type;
       $('#pick-label').textContent = playType==='single' ? 'Pick a single digit (0-9)' : 'Pick patti number(s) (000-999)';
       renderPickArea(playType);
+      renderPointsInput(playType);
     };
   });
   renderPickArea(playType);
+  renderPointsInput(playType);
   renderSlip();
 
   function currentRoundId(){ return $('#play-round').value; }
@@ -486,6 +474,29 @@ function renderPickArea(type){
     });
   } else {
     area.innerHTML = `<input id="patti-pick" type="text" maxlength="100" placeholder="e.g. 123,234,345" inputmode="numeric" />`;
+  }
+}
+function renderPointsInput(type){
+  const area = $('#points-area');
+  if (!area) return;
+  if (type === 'single') {
+    area.innerHTML = '<input id="play-points" type="number" min="1" placeholder="e.g. 10" />';
+  } else {
+    area.innerHTML = `<select id="play-points">
+      <option value="10">10</option>
+      <option value="15">15</option>
+      <option value="20">20</option>
+      <option value="25">25</option>
+      <option value="30">30</option>
+      <option value="40">40</option>
+      <option value="50">50</option>
+      <option value="60">60</option>
+      <option value="70">70</option>
+      <option value="75">75</option>
+      <option value="80">80</option>
+      <option value="90">90</option>
+      <option value="100">100</option>
+    </select>`;
   }
 }
 function getPick(type){ return null; }
