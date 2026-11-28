@@ -404,12 +404,7 @@ async function renderGame(c){
     let picks = [];
     if (playType === 'single') {
       const selectedBtns = $$('#pick-area .num-btn.selected');
-      const manual = ($('#single-pick-input') && $('#single-pick-input').value) || '';
-      if (manual.trim()) {
-        const parsed = parsePicks('single', manual);
-        if (!parsed) return toast('Invalid single pick(s)','error');
-        picks = parsed;
-      } else if (selectedBtns.length) {
+      if (selectedBtns.length) {
         picks = selectedBtns.map(b=>b.dataset.val);
       } else {
         return toast('Select a number','error');
@@ -425,7 +420,6 @@ async function renderGame(c){
     }
     if (playType === 'single') {
       $$('#pick-area .num-btn').forEach(x=>x.classList.remove('selected'));
-      const si = $('#single-pick-input'); if (si) si.value = '';
     } else {
       const pi = $('#patti-pick'); if (pi) pi.value = '';
     }
@@ -484,17 +478,11 @@ function renderPickArea(type){
     let html = '<div class="num-grid single">';
     for (let i=0;i<=9;i++) html += `<button type="button" class="num-btn" data-val="${i}">${i}</button>`;
     html += '</div>';
-    html += '<input id="single-pick-input" type="text" placeholder="Or type comma-separated (e.g. 1,2,3)" style="margin-top:8px" />';
     area.innerHTML = html;
     $$('.num-btn', area).forEach(b=>{
       b.onclick = ()=>{
         b.classList.toggle('selected');
-        const si = $('#single-pick-input'); if (si) si.value = '';
       };
-    });
-    const si = $('#single-pick-input');
-    if (si) si.addEventListener('input', ()=>{
-      $$('.num-btn', area).forEach(x=>x.classList.remove('selected'));
     });
   } else {
     area.innerHTML = `<input id="patti-pick" type="text" maxlength="100" placeholder="e.g. 123,234,345" inputmode="numeric" />`;
