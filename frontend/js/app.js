@@ -335,7 +335,21 @@ async function renderGame(c){
       <div id="pick-area"></div>
       <p class="muted small">Patti: enter multiple numbers separated by commas (e.g. 123,234,345).</p>
       <label>Virtual Points to use (per bet)</label>
-      <input id="play-points" type="number" min="1" placeholder="e.g. 10" />
+      <select id="play-points">
+        <option value="10">10</option>
+        <option value="15">15</option>
+        <option value="20">20</option>
+        <option value="25">25</option>
+        <option value="30">30</option>
+        <option value="40">40</option>
+        <option value="50">50</option>
+        <option value="60">60</option>
+        <option value="70">70</option>
+        <option value="75">75</option>
+        <option value="80">80</option>
+        <option value="90">90</option>
+        <option value="100">100</option>
+      </select>
       <div class="muted small">Single pays 9x, Patti pays 100x on a win.</div>
       <div class="row">
         <button id="add-slip-btn" class="btn primary">Add to Bet Slip</button>

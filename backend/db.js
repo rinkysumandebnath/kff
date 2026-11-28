@@ -290,6 +290,8 @@ class SqliteDB {
     if (playType === 'patti' && !/^\d{3}$/.test(pick)) throw new Error('invalid patti pick');
     const pts = parseInt(points);
     if (!pts || pts <= 0) throw new Error('invalid points');
+    const allowedPoints = [10,15,20,25,30,40,50,60,70,75,80,90,100];
+    if (!allowedPoints.includes(pts)) throw new Error('invalid points amount');
     // check wallet
     const w = this.db.prepare('SELECT balance FROM wallets WHERE user_id=?').get(userId);
     if (!w || w.balance < pts) throw new Error('insufficient balance');
@@ -618,6 +620,8 @@ class SupabaseDB {
     if (playType === 'patti' && !/^\d{3}$/.test(pick)) throw new Error('invalid patti pick');
     const pts = parseInt(points);
     if (!pts || pts <= 0) throw new Error('invalid points');
+    const allowedPoints = [10,15,20,25,30,40,50,60,70,75,80,90,100];
+    if (!allowedPoints.includes(pts)) throw new Error('invalid points amount');
     const w = await this._req('GET', 'wallets', { query: `?user_id=eq.${encodeURIComponent(userId)}&select=balance` });
     if (!w || !w.length || w[0].balance < pts) throw new Error('insufficient balance');
     const prev = w[0].balance;
