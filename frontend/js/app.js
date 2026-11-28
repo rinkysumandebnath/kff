@@ -230,7 +230,7 @@ async function renderGame(c){
       </div>
       <label id="pick-label">Pick a single digit (0-9)</label>
       <div id="pick-area"></div>
-      <p class="muted small">Patti: enter multiple numbers separated by commas (e.g. 123,045,678).</p>
+      <p class="muted small">Patti: enter multiple numbers separated by commas (e.g. 123,234,345).</p>
       <label>Virtual Points to use (per bet)</label>
       <input id="play-points" type="number" min="1" placeholder="e.g. 10" />
       <div class="muted small">Single pays 9x, Patti pays 100x on a win.</div>
@@ -380,7 +380,7 @@ function renderPickArea(type){
       $$('.num-btn', area).forEach(x=>x.classList.remove('selected'));
     });
   } else {
-    area.innerHTML = `<input id="patti-pick" type="text" maxlength="100" placeholder="e.g. 123,045,678" inputmode="numeric" />`;
+    area.innerHTML = `<input id="patti-pick" type="text" maxlength="100" placeholder="e.g. 123,234,345" inputmode="numeric" />`;
   }
 }
 function getPick(type){ return null; }
@@ -394,7 +394,7 @@ async function renderOldResults(c){
     byDate[res.roundDate][res.roundCode] = res;
   }
   const dates = Object.keys(byDate).sort().reverse();
-  const bazis = ['R1','R2','R3','R4','R5','R6','R7','R8'];
+  const bazis = ['1','2','3','4','5','6','7','8'];
   c.innerHTML = `
     <h3 class="section-title">Old Results</h3>
     <div class="table-wrap">
