@@ -191,8 +191,12 @@ class SqliteDB {
     const oldTimes = ['10:30','12:00','1:30','3:00','4:30','6:00','7:30','9:00'];
     const newTimes = ['10:00','11:30','1:00','2:30','4:00','5:30','7:00','8:30'];
     for (let i = 0; i < 8; i++) {
-      this.db.prepare('UPDATE game_rounds SET draw_time=? WHERE round_code=? AND round_date=? AND draw_time IN (?,?,?,?,?,?,?,?)')
-        .run(newTimes[i], 'R' + (i + 1), date, ...oldTimes);
+      this.db.prepare('UPDATE game_rounds SET draw_time=?, round_code=? WHERE (round_code=? OR round_code=?) AND round_date=? AND draw_time IN (?,?,?,?,?,?,?,?)')
+        .run(newTimes[i], String(i + 1), 'R' + (i + 1), String(i + 1), date, ...oldTimes);
+    }
+    // migrate round_code for all existing rounds (R1 -> 1)
+    for (let i = 0; i < 8; i++) {
+      this.db.prepare("UPDATE game_rounds SET round_code=? WHERE round_code=?").run(String(i + 1), 'R' + (i + 1));
     }
     const existing = this.db.prepare('SELECT COUNT(*) c FROM game_rounds WHERE round_date=?').get(date);
     if (existing.c > 0) return;
@@ -200,7 +204,7 @@ class SqliteDB {
     const names = ['Bazi 1','Bazi 2','Bazi 3','Bazi 4','Bazi 5','Bazi 6','Bazi 7','Bazi 8'];
     for (let i=0;i<8;i++){
       this.db.prepare('INSERT INTO game_rounds (round_code,round_name,round_date,draw_time,status,created_at) VALUES (?,?,?,?,?,?)')
-        .run('R'+(i+1), names[i], date, times[i], 'open', nowIso());
+        .run(String(i+1), names[i], date, times[i], 'open', nowIso());
     }
   }
   async listAllResults() {
@@ -509,13 +513,22 @@ class SupabaseDB {
 
   async ensureTodayRounds() {
     const date = todayStr();
+    // migrate old default bazi times and round codes (R1 -> 1)
     const oldTimes = ['10:30','12:00','1:30','3:00','4:30','6:00','7:30','9:00'];
     const newTimes = ['10:00','11:30','1:00','2:30','4:00','5:30','7:00','8:30'];
     for (let i = 0; i < 8; i++) {
       try {
         const rows = await this._req('GET', 'game_rounds', { query: `?round_code=eq.R${i+1}&round_date=eq.${date}&draw_time=in.(${oldTimes.map(encodeURIComponent).join(',')})&select=id` });
         for (const r of (rows || [])) {
-          await this._req('PATCH', 'game_rounds', { query: `?id=eq.${encodeURIComponent(r.id)}`, body: { draw_time: newTimes[i] } });
+          await this._req('PATCH', 'game_rounds', { query: `?id=eq.${encodeURIComponent(r.id)}`, body: { draw_time: newTimes[i], round_code: String(i + 1) } });
+        }
+      } catch (e) {}
+    }
+    for (let i = 0; i < 8; i++) {
+      try {
+        const old = await this._req('GET', 'game_rounds', { query: `?round_code=eq.R${i+1}&select=id` });
+        for (const r of (old || [])) {
+          await this._req('PATCH', 'game_rounds', { query: `?id=eq.${encodeURIComponent(r.id)}`, body: { round_code: String(i + 1) } });
         }
       } catch (e) {}
     }
@@ -524,7 +537,7 @@ class SupabaseDB {
     const times = ['10:00','11:30','1:00','2:30','4:00','5:30','7:00','8:30'];
     const names = ['Bazi 1','Bazi 2','Bazi 3','Bazi 4','Bazi 5','Bazi 6','Bazi 7','Bazi 8'];
     for (let i=0;i<8;i++){
-      await this._req('POST', 'game_rounds', { body: { round_code:'R'+(i+1), round_name:names[i], round_date:date, draw_time:times[i], status:'open', created_at: nowIso() } });
+      await this._req('POST', 'game_rounds', { body: { round_code:String(i+1), round_name:names[i], round_date:date, draw_time:times[i], status:'open', created_at: nowIso() } });
     }
   }
   async listAllResults() {
