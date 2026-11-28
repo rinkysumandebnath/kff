@@ -10,6 +10,8 @@ function nowIso() { return new Date().toISOString(); }
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 function istNow() { return new Date(Date.now() + IST_OFFSET_MS); }
 function todayStr() { return istNow().toISOString().slice(0,10); }
+// Auto-cleanup: delete play history older than 7 days (settled plays only)
+function cleanupCutoff() { return new Date(Date.now() - 7*24*3600*1000).toISOString(); }
 // Parse a draw time string (12h like "1:30", "10:00" or 24h "13:30") on a given IST date (YYYY-MM-DD) into a UTC Date.
 function parseDrawDateTime(dateStr, timeStr) {
   const m = String(timeStr || '').trim().match(/^(\d{1,2}):(\d{2})$/);
@@ -45,6 +47,10 @@ class SqliteDB {
     this.db.prepare('INSERT INTO admins (username,password_hash,salt,display_name,created_at) VALUES (?,?,?,?,?)')
       .run('admin', hash, salt, 'Administrator', nowIso());
     console.log('Seeded admin: admin / admin123');
+  }
+  async cleanupOldPlays() {
+    const cutoff = cleanupCutoff();
+    this.db.prepare("DELETE FROM game_plays WHERE created_at < ? AND status IN ('won','lost','cancelled')").run(cutoff);
   }
 
   async createSession(subjectType, subjectId) {
@@ -374,6 +380,12 @@ class SupabaseDB {
     const hash = crypto.scryptSync('admin123', salt, 64).toString('hex');
     await this._req('POST', 'admins', { body: { username:'admin', password_hash:hash, salt, display_name:'Administrator', created_at: nowIso() } });
     console.log('Seeded admin: admin / admin123');
+  }
+  async cleanupOldPlays() {
+    const cutoff = cleanupCutoff();
+    try {
+      await this._req('DELETE', 'game_plays', { query: `?created_at=lt.${encodeURIComponent(cutoff)}&status=in.(won,lost,cancelled)` });
+    } catch (e) {}
   }
 
   async createSession(subjectType, subjectId) {

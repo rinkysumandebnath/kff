@@ -35,6 +35,10 @@ const ADMIN_DEFAULT_PASS = 'admin123';
   await db.init();
   await db.seedAdmin();
   await db.ensureTodayRounds();
+  await db.closeExpiredRounds();
+  await db.cleanupOldPlays();
+  // daily cleanup of play history older than 7 days
+  setInterval(() => { db.cleanupOldPlays().catch(()=>{}); }, 24*60*60*1000);
 })();
 
 function hashPassword(password, salt) { return crypto.scryptSync(password, salt, 64).toString('hex'); }
