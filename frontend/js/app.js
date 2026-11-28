@@ -66,6 +66,7 @@ function showLoginError(msg){
 function logout(){
   API.api('/api/logout', { method:'POST' }).catch(()=>{});
   API.clearAuth();
+  if (window._bnClockInterval) { clearInterval(window._bnClockInterval); window._bnClockInterval = null; }
   state = { role:null, user:null, admin:null, route:'dashboard' };
   $('#view-app').classList.add('hidden');
   $('#view-login').classList.remove('hidden');
@@ -93,14 +94,25 @@ function navItems(){
     { id:'profile', label:'Profile', icon:'👤' },
   ];
 }
+function updateBnClock(){
+  const el = document.getElementById('bn-clock');
+  if (!el) return;
+  const now = new Date();
+  const date = now.toLocaleDateString();
+  const time = now.toLocaleTimeString();
+  el.textContent = date + '  ' + time;
+}
 function renderNav(){
   const items = navItems();
   const sidebar = $('#nav-main');
   sidebar.innerHTML = items.map(i=>`<button class="nav-item ${state.route===i.id?'active':''}" data-route="${i.id}">${i.icon} ${i.label}</button>`).join('');
   $$('.nav-item', sidebar).forEach(b=> b.onclick = ()=> { navigate(b.dataset.route); if (window.innerWidth < 768) $('#sidebar').classList.remove('open'); });
   const bn = $('#bottom-nav');
-  bn.innerHTML = items.slice(0,5).map(i=>`<button class="bn-item ${state.route===i.id?'active':''}" data-route="${i.id}"><span class="bn-icon">${i.icon}</span><span class="bn-label">${i.label}</span></button>`).join('');
-  $$('.bn-item', bn).forEach(b=> b.onclick = ()=> navigate(b.dataset.route));
+  bn.innerHTML = '<div class="bn-clock" id="bn-clock"></div>';
+  updateBnClock();
+  if (!window._bnClockInterval) {
+    window._bnClockInterval = setInterval(updateBnClock, 1000);
+  }
 }
 function navigate(route){
   state.route = route;

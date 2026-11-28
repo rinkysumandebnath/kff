@@ -64,6 +64,7 @@ a{color:var(--accent);text-decoration:none}
 .bn-icon{font-size:20px}
 .bn-item.active{color:var(--accent)}
 .bn-icon{font-size:18px}
+.bn-clock{color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.5px;text-align:center;width:100%}
 
 .mobile-only{display:block}
 @media(min-width:768px){
