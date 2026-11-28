@@ -52,6 +52,13 @@ class SqliteDB {
     const cutoff = cleanupCutoff();
     this.db.prepare("DELETE FROM game_plays WHERE created_at < ? AND status IN ('won','lost','cancelled')").run(cutoff);
   }
+  async cleanupOldResults() {
+    const istNow = new Date(Date.now() + 5.5*60*60*1000);
+    const y = istNow.getUTCFullYear();
+    const m = istNow.getUTCMonth();
+    const firstDay = y + '-' + String(m+1).padStart(2,'0') + '-01';
+    this.db.prepare("DELETE FROM game_rounds WHERE round_date < ?").run(firstDay);
+  }
 
   async createSession(subjectType, subjectId) {
     const token = crypto.randomBytes(32).toString('hex');
@@ -385,6 +392,15 @@ class SupabaseDB {
     const cutoff = cleanupCutoff();
     try {
       await this._req('DELETE', 'game_plays', { query: `?created_at=lt.${encodeURIComponent(cutoff)}&status=in.(won,lost,cancelled)` });
+    } catch (e) {}
+  }
+  async cleanupOldResults() {
+    const istNow = new Date(Date.now() + 5.5*60*60*1000);
+    const y = istNow.getUTCFullYear();
+    const m = istNow.getUTCMonth();
+    const firstDay = y + '-' + String(m+1).padStart(2,'0') + '-01';
+    try {
+      await this._req('DELETE', 'game_rounds', { query: `?round_date=lt.${firstDay}` });
     } catch (e) {}
   }
 

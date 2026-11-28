@@ -37,6 +37,7 @@ const ADMIN_DEFAULT_PASS = 'admin123';
   await db.ensureTodayRounds();
   await db.closeExpiredRounds();
   await db.cleanupOldPlays();
+  // await db.cleanupOldResults(); // only run on schedule, not on startup
   // weekly cleanup of play history older than 7 days: every Sunday 23:50 IST
   function scheduleWeeklyCleanup() {
     const now = new Date();
@@ -56,6 +57,29 @@ const ADMIN_DEFAULT_PASS = 'admin123';
     }, delay);
   }
   scheduleWeeklyCleanup();
+
+  // monthly cleanup of old results: last day of each month at 23:50 IST
+  function scheduleMonthlyCleanup() {
+    const now = new Date();
+    const istNow = new Date(now.getTime() + 5.5*60*60*1000);
+    // last day of current month
+    const lastDay = new Date(Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth() + 1, 0)).getUTCDate();
+    let targetUtc = Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), lastDay, 23, 50, 0, 0) - 5.5*60*60*1000;
+    if (targetUtc <= now.getTime()) {
+      // move to last day of next month
+      const nextMonth = istNow.getUTCMonth() + 1;
+      const nextYear = nextMonth > 11 ? istNow.getUTCFullYear() + 1 : istNow.getUTCFullYear();
+      const nm = nextMonth > 11 ? 0 : nextMonth;
+      const lastDayNext = new Date(Date.UTC(nextYear, nm + 1, 0)).getUTCDate();
+      targetUtc = Date.UTC(nextYear, nm, lastDayNext, 23, 50, 0, 0) - 5.5*60*60*1000;
+    }
+    const delay = Math.max(1000, targetUtc - now.getTime());
+    setTimeout(() => {
+      db.cleanupOldResults().catch(()=>{});
+      scheduleMonthlyCleanup();
+    }, delay);
+  }
+  scheduleMonthlyCleanup();
 })();
 
 function hashPassword(password, salt) { return crypto.scryptSync(password, salt, 64).toString('hex'); }
