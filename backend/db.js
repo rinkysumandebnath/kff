@@ -290,20 +290,28 @@ class SqliteDB {
   // tips
   _tipRow(r){ return r ? { id:r.id, text:r.text, status:r.status, createdAt:r.created_at, publishedAt:r.published_at } : null; }
   async listTips(){ // published only
-    const rows = this.db.prepare("SELECT * FROM tips WHERE status='published' ORDER BY published_at DESC, id DESC").all();
-    return rows.map(r=>this._tipRow(r));
+    try {
+      const rows = this.db.prepare("SELECT * FROM tips WHERE status='published' ORDER BY published_at DESC, id DESC").all();
+      return rows.map(r=>this._tipRow(r));
+    } catch(e) { return []; }
   }
   async listAllTips(){
-    const rows = this.db.prepare("SELECT * FROM tips ORDER BY id DESC").all();
-    return rows.map(r=>this._tipRow(r));
+    try {
+      const rows = this.db.prepare("SELECT * FROM tips ORDER BY id DESC").all();
+      return rows.map(r=>this._tipRow(r));
+    } catch(e) { return []; }
   }
   async getTip(id){
-    const r = this.db.prepare('SELECT * FROM tips WHERE id=?').get(id);
-    return this._tipRow(r);
+    try {
+      const r = this.db.prepare('SELECT * FROM tips WHERE id=?').get(id);
+      return this._tipRow(r);
+    } catch(e) { return null; }
   }
   async createTip(text){
-    const info = this.db.prepare('INSERT INTO tips (text,status,created_at) VALUES (?,?,?)').run(String(text||'').trim(), 'draft', nowIso());
-    return this.getTip(info.lastInsertRowid);
+    try {
+      const info = this.db.prepare('INSERT INTO tips (text,status,created_at) VALUES (?,?,?)').run(String(text||'').trim(), 'draft', nowIso());
+      return this.getTip(info.lastInsertRowid);
+    } catch(e) { throw new Error('tips table missing: ' + e.message); }
   }
   async updateTip(id, { text, status }){
     const r = this.db.prepare('SELECT id FROM tips WHERE id=?').get(id);
@@ -723,41 +731,57 @@ class SupabaseDB {
   }
   _tipRow(r){ return r ? { id:r.id, text:r.text, status:r.status, createdAt:r.created_at, publishedAt:r.published_at } : null; }
   async listTips(){
-    const rows = await this._req('GET', 'tips', { query: `?status=eq.published&select=*&order=published_at.desc` });
-    return (rows||[]).map(r=>this._tipRow(r));
+    try {
+      const rows = await this._req('GET', 'tips', { query: `?status=eq.published&select=*&order=published_at.desc` });
+      return (rows||[]).map(r=>this._tipRow(r));
+    } catch(e) { return []; }
   }
   async listAllTips(){
-    const rows = await this._req('GET', 'tips', { query: `?select=*&order=id.desc` });
-    return (rows||[]).map(r=>this._tipRow(r));
+    try {
+      const rows = await this._req('GET', 'tips', { query: `?select=*&order=id.desc` });
+      return (rows||[]).map(r=>this._tipRow(r));
+    } catch(e) { return []; }
   }
   async getTip(id){
-    const rows = await this._req('GET', 'tips', { query: `?id=eq.${encodeURIComponent(id)}&select=*` });
-    return this._tipRow(rows && rows[0]);
+    try {
+      const rows = await this._req('GET', 'tips', { query: `?id=eq.${encodeURIComponent(id)}&select=*` });
+      return this._tipRow(rows && rows[0]);
+    } catch(e) { return null; }
   }
   async createTip(text){
-    const rows = await this._req('POST', 'tips', { body: { text: String(text||'').trim(), status:'draft', created_at: nowIso() } });
-    return this.getTip((rows && rows[0] && rows[0].id) || '');
+    try {
+      const rows = await this._req('POST', 'tips', { body: { text: String(text||'').trim(), status:'draft', created_at: nowIso() } });
+      return this.getTip((rows && rows[0] && rows[0].id) || '');
+    } catch(e) { throw new Error('tips table missing: ' + e.message); }
   }
   async updateTip(id, { text, status }){
-    const body = {};
-    if (text !== undefined) body.text = String(text).trim();
-    if (status !== undefined) body.status = status;
-    if (Object.keys(body).length) await this._req('PATCH', 'tips', { query: `?id=eq.${encodeURIComponent(id)}`, body });
-    return this.getTip(id);
+    try {
+      const body = {};
+      if (text !== undefined) body.text = String(text).trim();
+      if (status !== undefined) body.status = status;
+      if (Object.keys(body).length) await this._req('PATCH', 'tips', { query: `?id=eq.${encodeURIComponent(id)}`, body });
+      return this.getTip(id);
+    } catch(e) { return null; }
   }
   async deleteTip(id){
-    const rows = await this._req('GET', 'tips', { query: `?id=eq.${encodeURIComponent(id)}&select=id` });
-    if (!rows || !rows.length) return false;
-    await this._req('DELETE', 'tips', { query: `?id=eq.${encodeURIComponent(id)}` });
-    return true;
+    try {
+      const rows = await this._req('GET', 'tips', { query: `?id=eq.${encodeURIComponent(id)}&select=id` });
+      if (!rows || !rows.length) return false;
+      await this._req('DELETE', 'tips', { query: `?id=eq.${encodeURIComponent(id)}` });
+      return true;
+    } catch(e) { return false; }
   }
   async publishTip(id){
-    await this._req('PATCH', 'tips', { query: `?id=eq.${encodeURIComponent(id)}`, body: { status:'published', published_at: nowIso() } });
-    return this.getTip(id);
+    try {
+      await this._req('PATCH', 'tips', { query: `?id=eq.${encodeURIComponent(id)}`, body: { status:'published', published_at: nowIso() } });
+      return this.getTip(id);
+    } catch(e) { return null; }
   }
   async unpublishTip(id){
-    await this._req('PATCH', 'tips', { query: `?id=eq.${encodeURIComponent(id)}`, body: { status:'draft', published_at: null } });
-    return this.getTip(id);
+    try {
+      await this._req('PATCH', 'tips', { query: `?id=eq.${encodeURIComponent(id)}`, body: { status:'draft', published_at: null } });
+      return this.getTip(id);
+    } catch(e) { return null; }
   }
   async publishResult(roundId, { resultSingle, resultPatti, adminId }) {
     const round = await this.getRound(roundId);
