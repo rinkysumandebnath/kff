@@ -287,6 +287,49 @@ class SqliteDB {
     this.db.prepare('DELETE FROM game_rounds WHERE id=?').run(id);
     return true;
   }
+  // tips
+  _tipRow(r){ return r ? { id:r.id, text:r.text, status:r.status, createdAt:r.created_at, publishedAt:r.published_at } : null; }
+  async listTips(){ // published only
+    const rows = this.db.prepare("SELECT * FROM tips WHERE status='published' ORDER BY published_at DESC, id DESC").all();
+    return rows.map(r=>this._tipRow(r));
+  }
+  async listAllTips(){
+    const rows = this.db.prepare("SELECT * FROM tips ORDER BY id DESC").all();
+    return rows.map(r=>this._tipRow(r));
+  }
+  async getTip(id){
+    const r = this.db.prepare('SELECT * FROM tips WHERE id=?').get(id);
+    return this._tipRow(r);
+  }
+  async createTip(text){
+    const info = this.db.prepare('INSERT INTO tips (text,status,created_at) VALUES (?,?,?)').run(String(text||'').trim(), 'draft', nowIso());
+    return this.getTip(info.lastInsertRowid);
+  }
+  async updateTip(id, { text, status }){
+    const r = this.db.prepare('SELECT id FROM tips WHERE id=?').get(id);
+    if (!r) return null;
+    if (text !== undefined) this.db.prepare('UPDATE tips SET text=? WHERE id=?').run(String(text).trim(), id);
+    if (status !== undefined) this.db.prepare('UPDATE tips SET status=? WHERE id=?').run(status, id);
+    return this.getTip(id);
+  }
+  async deleteTip(id){
+    const r = this.db.prepare('SELECT id FROM tips WHERE id=?').get(id);
+    if (!r) return false;
+    this.db.prepare('DELETE FROM tips WHERE id=?').run(id);
+    return true;
+  }
+  async publishTip(id){
+    const r = this.db.prepare('SELECT id FROM tips WHERE id=?').get(id);
+    if (!r) return null;
+    this.db.prepare("UPDATE tips SET status='published', published_at=? WHERE id=?").run(nowIso(), id);
+    return this.getTip(id);
+  }
+  async unpublishTip(id){
+    const r = this.db.prepare('SELECT id FROM tips WHERE id=?').get(id);
+    if (!r) return null;
+    this.db.prepare("UPDATE tips SET status='draft', published_at=NULL WHERE id=?").run(id);
+    return this.getTip(id);
+  }
 
   async publishResult(roundId, { resultSingle, resultPatti, adminId }) {
     const round = this.db.prepare('SELECT id,status,round_date,draw_time FROM game_rounds WHERE id=?').get(roundId);
@@ -677,6 +720,44 @@ class SupabaseDB {
     if (!rows || !rows.length) return false;
     await this._req('DELETE', 'game_rounds', { query: `?id=eq.${encodeURIComponent(id)}` });
     return true;
+  }
+  _tipRow(r){ return r ? { id:r.id, text:r.text, status:r.status, createdAt:r.created_at, publishedAt:r.published_at } : null; }
+  async listTips(){
+    const rows = await this._req('GET', 'tips', { query: `?status=eq.published&select=*&order=published_at.desc` });
+    return (rows||[]).map(r=>this._tipRow(r));
+  }
+  async listAllTips(){
+    const rows = await this._req('GET', 'tips', { query: `?select=*&order=id.desc` });
+    return (rows||[]).map(r=>this._tipRow(r));
+  }
+  async getTip(id){
+    const rows = await this._req('GET', 'tips', { query: `?id=eq.${encodeURIComponent(id)}&select=*` });
+    return this._tipRow(rows && rows[0]);
+  }
+  async createTip(text){
+    const rows = await this._req('POST', 'tips', { body: { text: String(text||'').trim(), status:'draft', created_at: nowIso() } });
+    return this.getTip((rows && rows[0] && rows[0].id) || '');
+  }
+  async updateTip(id, { text, status }){
+    const body = {};
+    if (text !== undefined) body.text = String(text).trim();
+    if (status !== undefined) body.status = status;
+    if (Object.keys(body).length) await this._req('PATCH', 'tips', { query: `?id=eq.${encodeURIComponent(id)}`, body });
+    return this.getTip(id);
+  }
+  async deleteTip(id){
+    const rows = await this._req('GET', 'tips', { query: `?id=eq.${encodeURIComponent(id)}&select=id` });
+    if (!rows || !rows.length) return false;
+    await this._req('DELETE', 'tips', { query: `?id=eq.${encodeURIComponent(id)}` });
+    return true;
+  }
+  async publishTip(id){
+    await this._req('PATCH', 'tips', { query: `?id=eq.${encodeURIComponent(id)}`, body: { status:'published', published_at: nowIso() } });
+    return this.getTip(id);
+  }
+  async unpublishTip(id){
+    await this._req('PATCH', 'tips', { query: `?id=eq.${encodeURIComponent(id)}`, body: { status:'draft', published_at: null } });
+    return this.getTip(id);
   }
   async publishResult(roundId, { resultSingle, resultPatti, adminId }) {
     const round = await this.getRound(roundId);

@@ -95,6 +95,7 @@ function navItems(){
     { id:'users', label:'Users', icon:'👥' },
     { id:'plays', label:'All Plays', icon:'🎮' },
     { id:'rounds', label:'Rounds & Results', icon:'🎯' },
+    { id:'tips', label:'Tips', icon:'💡' },
     { id:'old-results', label:'Old Results', icon:'📜' },
     { id:'transactions', label:'Transactions', icon:'💳' },
     { id:'export', label:'Export CSV', icon:'⬇️' },
@@ -110,7 +111,21 @@ function navItems(){
     { id:'profile', label:'Profile', icon:'👤' },
   ];
 }
-function updateBnClock(){
+async function loadTip(){
+  const box = $('#tip-box');
+  if (!box) return;
+  try {
+    const r = await API.api('/api/tips');
+    const tips = r.tips || [];
+    if (tips.length) {
+      box.textContent = tips[0].text;
+    } else {
+      box.textContent = 'No tips yet';
+    }
+  } catch(e) {
+    box.textContent = 'No tips yet';
+  }
+}
   const el = document.getElementById('bn-clock');
   if (!el) return;
   const now = new Date();
@@ -124,10 +139,14 @@ function renderNav(){
   sidebar.innerHTML = items.map(i=>`<button class="nav-item ${state.route===i.id?'active':''}" data-route="${i.id}">${i.icon} ${i.label}</button>`).join('');
   $$('.nav-item', sidebar).forEach(b=> b.onclick = ()=> { navigate(b.dataset.route); if (window.innerWidth < 768) $('#sidebar').classList.remove('open'); });
   const bn = $('#bottom-nav');
-  bn.innerHTML = '<div class="bn-clock" id="bn-clock"></div>';
+  bn.innerHTML = '<div class="bn-clock" id="bn-clock"></div><div class="rgb-box" id="tip-box">Loading tip…</div>';
   updateBnClock();
+  loadTip();
   if (!window._bnClockInterval) {
     window._bnClockInterval = setInterval(updateBnClock, 1000);
+  }
+  if (!window._tipInterval) {
+    window._tipInterval = setInterval(loadTip, 60000);
   }
 }
 function navigate(route){
@@ -267,6 +286,7 @@ const adminViews = {
   users: renderAdminUsers,
   plays: renderAdminPlays,
   rounds: renderAdminRounds,
+  tips: renderAdminTips,
   'old-results': renderOldResults,
   transactions: renderAdminTransactions,
   export: renderAdminExport,
@@ -978,6 +998,87 @@ async function downloadCsv(path, filename){
     }
   } catch(e){ toast(e.message,'error'); console.error(e); }
 }
+async function renderAdminTips(c){
+  await API.api('/api/tips').catch(()=>{});
+  const r = await API.api('/api/admin/tips');
+  const tips = r.tips || [];
+  c.innerHTML = `
+    <h3 class="section-title">Tips (Bottom Box)</h3>
+    <div class="row small" style="margin-bottom:10px;gap:6px;align-items:center;flex-wrap:wrap">
+      <textarea id="new-tip-text" rows="2" placeholder="Write tip text here..." style="flex:1;min-width:200px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg-2);color:var(--text)"></textarea>
+      <button class="btn xs primary" id="add-tip-btn">+ Add Tip</button>
+    </div>
+    <div class="table-wrap">
+      <table class="table">
+        <thead><tr><th>Text</th><th>Status</th><th>Published</th><th>Actions</th></tr></thead>
+        <tbody>
+          ${tips.map(t=>`<tr>
+            <td style="max-width:320px;word-break:break-word">${escapeHtml(t.text)}</td>
+            <td>${t.status.toUpperCase()}</td>
+            <td class="small">${t.publishedAt ? new Date(t.publishedAt).toLocaleString() : '-'}</td>
+            <td>
+              <button class="btn xs" data-action="edit-tip" data-id="${t.id}">Edit</button>
+              ${t.status==='published'
+                ? `<button class="btn xs" data-action="unpublish-tip" data-id="${t.id}">Unpublish</button>`
+                : `<button class="btn xs primary" data-action="publish-tip" data-id="${t.id}">Publish</button>`}
+              <button class="btn xs" data-action="delete-tip" data-id="${t.id}">Delete</button>
+            </td>
+          </tr>`).join('') || '<tr><td colspan="4" class="empty">No tips yet.</td></tr>'}
+        </tbody>
+      </table>
+    </div>
+  `;
+  const addBtn = $('#add-tip-btn', c);
+  if (addBtn) addBtn.onclick = async ()=>{
+    const text = ($('#new-tip-text', c).value || '').trim();
+    if (!text) return toast('Tip text din','error');
+    try {
+      await API.api('/api/admin/tips', { method:'POST', body: JSON.stringify({ text }) });
+      toast('Tip added','success'); renderContent();
+    } catch(e){ toast(e.message,'error'); }
+  };
+  $$('[data-action="edit-tip"]', c).forEach(b=>{
+    b.onclick = async ()=>{
+      const id = b.dataset.id;
+      const tip = tips.find(t=>String(t.id)===String(id));
+      const newText = prompt('Edit tip text:', tip ? tip.text : '');
+      if (newText === null) return;
+      try {
+        await API.api('/api/admin/tips/'+id, { method:'PATCH', body: JSON.stringify({ text: newText }) });
+        toast('Tip updated','success'); renderContent();
+      } catch(e){ toast(e.message,'error'); }
+    };
+  });
+  $$('[data-action="publish-tip"]', c).forEach(b=>{
+    b.onclick = async ()=>{
+      const id = b.dataset.id;
+      try {
+        await API.api('/api/admin/tips/'+id+'/publish', { method:'POST' });
+        toast('Tip published','success'); renderContent(); loadTip();
+      } catch(e){ toast(e.message,'error'); }
+    };
+  });
+  $$('[data-action="unpublish-tip"]', c).forEach(b=>{
+    b.onclick = async ()=>{
+      const id = b.dataset.id;
+      try {
+        await API.api('/api/admin/tips/'+id+'/unpublish', { method:'POST' });
+        toast('Tip unpublished','success'); renderContent(); loadTip();
+      } catch(e){ toast(e.message,'error'); }
+    };
+  });
+  $$('[data-action="delete-tip"]', c).forEach(b=>{
+    b.onclick = async ()=>{
+      const id = b.dataset.id;
+      if (!confirm('Delete this tip?')) return;
+      try {
+        await API.api('/api/admin/tips/'+id, { method:'DELETE' });
+        toast('Tip deleted','success'); renderContent(); loadTip();
+      } catch(e){ toast(e.message,'error'); }
+    };
+  });
+}
+
 async function renderAdminSettings(c){
   c.innerHTML = `
     <h3 class="section-title">Admin Settings</h3>

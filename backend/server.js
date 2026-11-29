@@ -223,6 +223,10 @@ const server = http.createServer(async (req, res) => {
         const results = await db.listAllResults();
         return send(res, 200, { results });
       }
+      if (pathname === '/api/tips' && req.method === 'GET') {
+        const tips = await db.listTips();
+        return send(res, 200, { tips });
+      }
 
       // profile
       if (pathname === '/api/profile' && req.method === 'GET') {
@@ -345,6 +349,46 @@ const server = http.createServer(async (req, res) => {
           const r = await db.publishResult(rid, { resultSingle: body.resultSingle, resultPatti: body.resultPatti, adminId: user.id });
           return send(res, 200, { result: r });
         } catch (e) { return send(res, 400, { error: e.message }); }
+      }
+
+      // tips admin
+      if (pathname === '/api/admin/tips' && req.method === 'GET') {
+        const tips = await db.listAllTips();
+        return send(res, 200, { tips });
+      }
+      if (pathname === '/api/admin/tips' && req.method === 'POST') {
+        const body = await parseBody(req);
+        try {
+          const t = await db.createTip(body.text);
+          return send(res, 200, { tip: t });
+        } catch (e) { return send(res, 400, { error: e.message }); }
+      }
+      const adminTipMatch = pathname.match(/^\/api\/admin\/tips\/([^/]+)$/);
+      if (adminTipMatch) {
+        const tid = adminTipMatch[1];
+        if (req.method === 'PATCH') {
+          const body = await parseBody(req);
+          const t = await db.updateTip(tid, { text: body.text, status: body.status });
+          if (!t) return send(res, 404, { error: 'not found' });
+          return send(res, 200, { tip: t });
+        }
+        if (req.method === 'DELETE') {
+          const ok = await db.deleteTip(tid);
+          if (!ok) return send(res, 404, { error: 'not found' });
+          return send(res, 200, { ok: true });
+        }
+      }
+      const tipPublishMatch = pathname.match(/^\/api\/admin\/tips\/([^/]+)\/publish$/);
+      if (tipPublishMatch && req.method === 'POST') {
+        const t = await db.publishTip(tipPublishMatch[1]);
+        if (!t) return send(res, 404, { error: 'not found' });
+        return send(res, 200, { tip: t });
+      }
+      const tipUnpublishMatch = pathname.match(/^\/api\/admin\/tips\/([^/]+)\/unpublish$/);
+      if (tipUnpublishMatch && req.method === 'POST') {
+        const t = await db.unpublishTip(tipUnpublishMatch[1]);
+        if (!t) return send(res, 404, { error: 'not found' });
+        return send(res, 200, { tip: t });
       }
 
       // export CSV
