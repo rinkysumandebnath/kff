@@ -126,6 +126,7 @@ async function loadTip(){
     box.textContent = 'No tips yet';
   }
 }
+function updateBnClock(){
   const el = document.getElementById('bn-clock');
   if (!el) return;
   const now = new Date();
@@ -999,13 +1000,17 @@ async function downloadCsv(path, filename){
   } catch(e){ toast(e.message,'error'); console.error(e); }
 }
 async function renderAdminTips(c){
-  await API.api('/api/tips').catch(()=>{});
-  const r = await API.api('/api/admin/tips');
-  const tips = r.tips || [];
+  let tips = [];
+  let loadErr = null;
+  try {
+    const r = await API.api('/api/admin/tips');
+    tips = r.tips || [];
+  } catch(e) { loadErr = e.message; }
   c.innerHTML = `
     <h3 class="section-title">Tips (Bottom Box)</h3>
+    ${loadErr ? `<div class="empty" style="color:var(--red)">Error: ${escapeHtml(loadErr)}<br><span class="muted small">Supabase-এ tips table তৈরি করা আছে কিনা check করুন.</span></div>` : ''}
     <div class="row small" style="margin-bottom:10px;gap:6px;align-items:center;flex-wrap:wrap">
-      <textarea id="new-tip-text" rows="2" placeholder="Write tip text here..." style="flex:1;min-width:200px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg-2);color:var(--text)"></textarea>
+      <textarea id="new-tip-text" rows="2" placeholder="Write tip text here..." style="flex:1;min-width:200px;padding:8px;border-radius:8px;border:1px solid var(--line);background:var(--bg-2);color:var(--text);font-family:sans-serif"></textarea>
       <button class="btn xs primary" id="add-tip-btn">+ Add Tip</button>
     </div>
     <div class="table-wrap">
@@ -1078,7 +1083,6 @@ async function renderAdminTips(c){
     };
   });
 }
-
 async function renderAdminSettings(c){
   c.innerHTML = `
     <h3 class="section-title">Admin Settings</h3>
