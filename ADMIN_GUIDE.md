@@ -39,6 +39,11 @@ Click **View** on the user row to see profile, recent plays and transactions.
 ## Edit Game Schedules
 On the Rounds page, edit the time field and click **Save Time**. Use **Rename** to change the round name.
 
+## Add or Remove a Bazi
+- **Add**: at the top of **Rounds & Results**, fill **Code**, **Name** (optional) and **Time**, then click **+ Add Bazi**.
+- **Remove**: click **Remove** on a Bazi card (confirm). Its plays/results are deleted too.
+- All Bazis open automatically every day. Bazis you add or remove stay added/removed on the following days.
+
 ## View All Plays
 Go to **All Plays** for a full list of every user's plays.
 

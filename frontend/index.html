@@ -82,11 +82,17 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<!-- For APK (Capacitor), set your deployed backend URL below before building -->
-<script>window.FATAFAT_API_BASE = 'https://kff-w0bj.onrender.com';</script>
-<!-- For separate User/Admin APKs, uncomment one: -->
-<!-- <script>window.APP_MODE = 'user';</script> -->
-<!-- <script>window.APP_MODE = 'admin';</script> -->
+<!-- Backends tried in order: same origin, then the local server on the same
+     Wi-Fi, then the deployed server. Update the LAN IP if the PC's IP changes. -->
+<script>
+  window.FATAFAT_API_BASE = [
+    '',
+    'http://10.136.162.23:8100',
+    'https://kff-w0bj.onrender.com'
+  ];
+</script>
+<!-- For separate User/Admin APKs, one of these is set at build time: -->
+<script>window.APP_MODE = 'admin';</script>
 <script type="module" src="/js/api.js?v=4"></script>
 <script type="module" src="/js/app.js?v=4"></script>
 </body>

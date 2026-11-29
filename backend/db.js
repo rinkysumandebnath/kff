@@ -10,6 +10,7 @@ function nowIso() { return new Date().toISOString(); }
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
 function istNow() { return new Date(Date.now() + IST_OFFSET_MS); }
 function todayStr() { return istNow().toISOString().slice(0,10); }
+function isSunday(dateStr) { const d = new Date(dateStr + 'T00:00:00Z'); return d.getUTCDay() === 0; }
 // Auto-cleanup: delete play history older than 7 days (settled plays only)
 function cleanupCutoff() { return new Date(Date.now() - 7*24*3600*1000).toISOString(); }
 // Parse a draw time string (12h like "1:30", "10:00" or 24h "13:30") on a given IST date (YYYY-MM-DD) into a UTC Date.
@@ -212,7 +213,19 @@ class SqliteDB {
       this.db.prepare("UPDATE game_rounds SET round_code=? WHERE round_code=?").run(String(i + 1), 'R' + (i + 1));
     }
     const existing = this.db.prepare('SELECT COUNT(*) c FROM game_rounds WHERE round_date=?').get(date);
+    // Today's rounds are already set up -> leave the admin's open/close state untouched.
     if (existing.c > 0) return;
+    // Build today's set from the most recent previous day, so Bazi added/removed by
+    // the admin stays added/removed on following days.
+    const prev = this.db.prepare('SELECT MAX(round_date) d FROM game_rounds WHERE round_date < ?').get(date);
+    if (prev && prev.d) {
+      const tpl = this.db.prepare('SELECT round_code, round_name, draw_time FROM game_rounds WHERE round_date=? ORDER BY round_code').all(prev.d);
+      for (const t of (tpl || [])) {
+        this.db.prepare('INSERT INTO game_rounds (round_code,round_name,round_date,draw_time,status,created_at) VALUES (?,?,?,?,?,?)')
+          .run(t.round_code, t.round_name, date, t.draw_time, 'open', nowIso());
+      }
+      if (tpl && tpl.length) return;
+    }
     const times = ['10:00','11:30','1:00','2:30','4:00','5:30','7:00','8:30'];
     const names = ['Bazi 1','Bazi 2','Bazi 3','Bazi 4','Bazi 5','Bazi 6','Bazi 7','Bazi 8'];
     for (let i=0;i<8;i++){
@@ -226,10 +239,12 @@ class SqliteDB {
   }
   async closeExpiredRounds() {
     const date = todayStr();
-    const rows = this.db.prepare('SELECT id,round_code,draw_time,status,round_date FROM game_rounds WHERE round_date=?').all(date);
+    const rows = this.db.prepare('SELECT id,round_code,draw_time,status,round_date,status_manual FROM game_rounds WHERE round_date=?').all(date);
     const now = new Date();
     for (const r of (rows || [])) {
       if (r.status !== 'open') continue;
+      // admin manually opened this round -> respect it
+      if (r.status_manual) continue;
       const dt = parseDrawDateTime(r.round_date, r.draw_time);
       if (dt && now >= dt) {
         this.db.prepare('UPDATE game_rounds SET status=? WHERE id=?').run('closed', r.id);
@@ -251,8 +266,26 @@ class SqliteDB {
     if (!r) return null;
     if (drawTime !== undefined) this.db.prepare('UPDATE game_rounds SET draw_time=? WHERE id=?').run(drawTime, id);
     if (roundName !== undefined) this.db.prepare('UPDATE game_rounds SET round_name=? WHERE id=?').run(roundName, id);
-    if (status !== undefined) this.db.prepare('UPDATE game_rounds SET status=? WHERE id=?').run(status, id);
+    if (status !== undefined) {
+      this.db.prepare('UPDATE game_rounds SET status=?, status_manual=1 WHERE id=?').run(status, id);
+    }
     return this.getRound(id);
+  }
+  async createRound({ roundCode, roundName, roundDate, drawTime, status='open' }) {
+    const date = roundDate || todayStr();
+    const code = String(roundCode || '').trim();
+    if (!code) throw new Error('roundCode required');
+    const dup = this.db.prepare('SELECT id FROM game_rounds WHERE round_code=? AND round_date=?').get(code, date);
+    if (dup) throw new Error('Bazi ' + code + ' already exists for ' + date);
+    const info = this.db.prepare('INSERT INTO game_rounds (round_code,round_name,round_date,draw_time,status,created_at) VALUES (?,?,?,?,?,?)')
+      .run(code, roundName || ('Bazi ' + code), date, drawTime || '00:00', status, nowIso());
+    return this.getRound(info.lastInsertRowid);
+  }
+  async deleteRound(id) {
+    const r = this.db.prepare('SELECT id FROM game_rounds WHERE id=?').get(id);
+    if (!r) return false;
+    this.db.prepare('DELETE FROM game_rounds WHERE id=?').run(id);
+    return true;
   }
 
   async publishResult(roundId, { resultSingle, resultPatti, adminId }) {
@@ -565,7 +598,22 @@ class SupabaseDB {
       } catch (e) {}
     }
     const existing = await this._req('GET', 'game_rounds', { query: `?round_date=eq.${date}&select=id` });
+    // Today's rounds already exist -> keep the admin's open/close state as-is.
     if (existing && existing.length) return;
+    // Reuse the most recent previous day's set so admin add/remove of Bazi persists.
+    try {
+      const prev = await this._req('GET', 'game_rounds', { query: `?round_date=lt.${date}&select=round_date&order=round_date.desc&limit=1` });
+      const prevDate = prev && prev[0] && prev[0].round_date;
+      if (prevDate) {
+        const tpl = await this._req('GET', 'game_rounds', { query: `?round_date=eq.${prevDate}&select=round_code,round_name,draw_time&order=round_code` });
+        if (tpl && tpl.length) {
+          for (const t of tpl) {
+            await this._req('POST', 'game_rounds', { body: { round_code: t.round_code, round_name: t.round_name, round_date: date, draw_time: t.draw_time, status: 'open', created_at: nowIso() } });
+          }
+          return;
+        }
+      }
+    } catch (e) {}
     const times = ['10:00','11:30','1:00','2:30','4:00','5:30','7:00','8:30'];
     const names = ['Bazi 1','Bazi 2','Bazi 3','Bazi 4','Bazi 5','Bazi 6','Bazi 7','Bazi 8'];
     for (let i=0;i<8;i++){
@@ -579,9 +627,16 @@ class SupabaseDB {
   async closeExpiredRounds() {
     const date = todayStr();
     try {
-      const rows = await this._req('GET', 'game_rounds', { query: `?round_date=eq.${date}&status=eq.open&select=id,round_code,draw_time,round_date` });
+      let rows;
+      try {
+        rows = await this._req('GET', 'game_rounds', { query: `?round_date=eq.${date}&status=eq.open&select=id,round_code,draw_time,round_date,status_manual` });
+      } catch (e) {
+        // older databases may not have the status_manual column yet
+        rows = await this._req('GET', 'game_rounds', { query: `?round_date=eq.${date}&status=eq.open&select=id,round_code,draw_time,round_date` });
+      }
       const now = new Date();
       for (const r of (rows || [])) {
+        if (r.status_manual) continue; // admin manually opened it
         const dt = parseDrawDateTime(r.round_date, r.draw_time);
         if (dt && now >= dt) {
           await this._req('PATCH', 'game_rounds', { query: `?id=eq.${encodeURIComponent(r.id)}`, body: { status: 'closed' } });
@@ -604,9 +659,24 @@ class SupabaseDB {
     const body = {};
     if (drawTime !== undefined) body.draw_time = drawTime;
     if (roundName !== undefined) body.round_name = roundName;
-    if (status !== undefined) body.status = status;
+    if (status !== undefined) { body.status = status; body.status_manual = true; }
     if (Object.keys(body).length) await this._req('PATCH', 'game_rounds', { query: `?id=eq.${encodeURIComponent(id)}`, body });
     return this.getRound(id);
+  }
+  async createRound({ roundCode, roundName, roundDate, drawTime, status='open' }) {
+    const date = roundDate || todayStr();
+    const code = String(roundCode || '').trim();
+    if (!code) throw new Error('roundCode required');
+    const dup = await this._req('GET', 'game_rounds', { query: `?round_code=eq.${encodeURIComponent(code)}&round_date=eq.${date}&select=id` });
+    if (dup && dup.length) throw new Error('Bazi ' + code + ' already exists for ' + date);
+    const rows = await this._req('POST', 'game_rounds', { body: { round_code: code, round_name: roundName || ('Bazi ' + code), round_date: date, draw_time: drawTime || '00:00', status, created_at: nowIso() } });
+    return this.getRound((rows && rows[0] && rows[0].id) || '');
+  }
+  async deleteRound(id) {
+    const rows = await this._req('GET', 'game_rounds', { query: `?id=eq.${encodeURIComponent(id)}&select=id` });
+    if (!rows || !rows.length) return false;
+    await this._req('DELETE', 'game_rounds', { query: `?id=eq.${encodeURIComponent(id)}` });
+    return true;
   }
   async publishResult(roundId, { resultSingle, resultPatti, adminId }) {
     const round = await this.getRound(roundId);

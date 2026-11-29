@@ -48,7 +48,8 @@ CREATE TABLE IF NOT EXISTS game_rounds (
   round_name TEXT NOT NULL,
   round_date TEXT NOT NULL,         -- YYYY-MM-DD
   draw_time TEXT NOT NULL,          -- HH:MM
-  status TEXT NOT NULL DEFAULT 'open',  -- open | drawn | cancelled
+  status TEXT NOT NULL DEFAULT 'open',  -- open | drawn | closed | cancelled
+  status_manual INTEGER NOT NULL DEFAULT 0, -- 1 = admin set the status by hand
   result_single TEXT,               -- '0'..'9'
   result_patti TEXT,                -- '000'..'999'
   published_at TEXT,

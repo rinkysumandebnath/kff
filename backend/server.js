@@ -23,6 +23,7 @@ if (USE_SUPABASE) {
   raw.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
   // migrations
   try { raw.exec('ALTER TABLE users ADD COLUMN created_by TEXT'); } catch (e) {}
+  try { raw.exec('ALTER TABLE game_rounds ADD COLUMN status_manual INTEGER NOT NULL DEFAULT 0'); } catch (e) {}
   db = new SqliteDB(raw);
   console.log('Using SQLite:', DB_PATH);
 }
@@ -305,7 +306,21 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, { plays });
       }
 
-      // rounds admin update
+      // rounds admin create
+      if (pathname === '/api/admin/rounds' && req.method === 'POST') {
+        const body = await parseBody(req);
+        try {
+          const r = await db.createRound({
+            roundCode: body.roundCode,
+            roundName: body.roundName,
+            roundDate: body.roundDate,
+            drawTime: body.drawTime,
+            status: 'open'
+          });
+          return send(res, 200, { round: r });
+        } catch (e) { return send(res, 400, { error: e.message }); }
+      }
+      // rounds admin update / delete
       const adminRoundMatch = pathname.match(/^\/api\/admin\/rounds\/([^/]+)$/);
       if (adminRoundMatch) {
         const rid = adminRoundMatch[1];
@@ -314,6 +329,11 @@ const server = http.createServer(async (req, res) => {
           const r = await db.updateRound(rid, { drawTime: body.drawTime, roundName: body.roundName, status: body.status });
           if (!r) return send(res, 404, { error: 'not found' });
           return send(res, 200, { round: r });
+        }
+        if (req.method === 'DELETE') {
+          const ok = await db.deleteRound(rid);
+          if (!ok) return send(res, 404, { error: 'not found' });
+          return send(res, 200, { ok: true });
         }
       }
       // publish result

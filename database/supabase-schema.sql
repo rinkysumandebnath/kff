@@ -51,7 +51,8 @@ create table if not exists public.game_rounds (
   round_name text not null,
   round_date date not null,
   draw_time text not null,
-  status text not null default 'open' check (status in ('open','drawn','cancelled')),
+  status text not null default 'open' check (status in ('open','drawn','closed','cancelled')),
+  status_manual boolean not null default false,
   result_single text,
   result_patti text,
   published_at timestamptz,
@@ -121,3 +122,13 @@ alter default privileges in schema public grant all on sequences to service_role
 
 -- Note: all writes are performed by the backend using the service role key,
 -- which bypasses RLS. The policies above protect direct client access.
+
+-- ---------------------------------------------------------------------------
+-- Migrations for databases created from an older version of this file:
+--
+--   alter table public.game_rounds drop constraint if exists game_rounds_status_check;
+--   alter table public.game_rounds add constraint game_rounds_status_check
+--     check (status in ('open','drawn','closed','cancelled'));
+--   alter table public.game_rounds
+--     add column if not exists status_manual boolean not null default false;
+-- ---------------------------------------------------------------------------

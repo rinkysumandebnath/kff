@@ -828,6 +828,12 @@ async function renderAdminRounds(c){
   const rounds = r.rounds || [];
   c.innerHTML = `
     <h3 class="section-title">Rounds & Results</h3>
+    <div class="row small" style="margin-bottom:10px;gap:6px;align-items:center;flex-wrap:wrap">
+      <input id="new-round-code" class="time-input" style="width:70px" placeholder="Code" />
+      <input id="new-round-name" class="time-input" style="width:140px" placeholder="Name (Bazi 9)" />
+      <input id="new-round-time" class="time-input" style="width:80px" placeholder="Time 10:00" />
+      <button class="btn xs primary" id="add-round-btn">+ Add Bazi</button>
+    </div>
     <div class="rounds-list">
       ${rounds.map(rd=>`
         <div class="round-card ${rd.status}" data-round-id="${rd.id}" data-round-date="${rd.roundDate}" data-draw-time="${rd.drawTime}" data-status="${rd.status}">
@@ -847,6 +853,7 @@ async function renderAdminRounds(c){
           <div class="row small">
             <button class="btn xs" data-action="save-time" data-id="${rd.id}">Save Time</button>
             <button class="btn xs" data-action="rename" data-id="${rd.id}">Rename</button>
+            <button class="btn xs" data-action="remove-round" data-id="${rd.id}">Remove</button>
           </div>
         </div>
       `).join('')}
@@ -884,6 +891,37 @@ async function renderAdminRounds(c){
       try {
         await API.api('/api/admin/rounds/'+id, { method:'PATCH', body: JSON.stringify({ roundName: name }) });
         toast('Renamed','success'); renderContent();
+      } catch(e){ toast(e.message,'error'); }
+    };
+  });
+  const addRoundBtn = $('#add-round-btn', c);
+  if (addRoundBtn) addRoundBtn.onclick = async ()=>{
+    const code = ($('#new-round-code', c).value || '').trim();
+    const name = ($('#new-round-name', c).value || '').trim();
+    const time = ($('#new-round-time', c).value || '').trim();
+    if (!code) return toast('Bazi code din (e.g. 9)', 'error');
+    if (!/^\d{1,2}$/.test(code)) return toast('Code shudhu number hote hobe', 'error');
+    if (!/^\d{1,2}:\d{2}$/.test(time)) return toast('Time format: 10:00 / 1:30', 'error');
+    try {
+      await API.api('/api/admin/rounds', { method:'POST', body: JSON.stringify({ roundCode: code, roundName: name || ('Bazi ' + code), drawTime: time }) });
+      toast('Bazi ' + code + ' added', 'success');
+      renderContent();
+    } catch(e){ toast(e.message,'error'); }
+  };
+  $$('[data-action="remove-round"]', c).forEach(b=>{
+    b.onclick = async ()=>{
+      const id = b.dataset.id;
+      const card = b.closest('.round-card');
+      const code = card ? $('.round-code', card).textContent.trim() : '';
+      const drawn = card && card.dataset.status === 'drawn';
+      const msg = drawn
+        ? 'Bazi ' + code + ' er result publish hoye geche. Remove korle result + sob play delete hoye jabe. Tarporeo remove korben?'
+        : 'Bazi ' + code + ' remove korben? Er sob play delete hoye jabe.';
+      if (!confirm(msg)) return;
+      try {
+        await API.api('/api/admin/rounds/'+id, { method:'DELETE' });
+        toast('Bazi ' + code + ' removed', 'success');
+        renderContent();
       } catch(e){ toast(e.message,'error'); }
     };
   });
