@@ -993,14 +993,31 @@ function escapeAttr(s){ return escapeHtml(s); }
 
 // ---------- init ----------
 document.addEventListener('DOMContentLoaded', ()=>{
-  // tabs
-  $$('.tab').forEach(t=> t.onclick = ()=>{
+  // APP_MODE handling: 'user' or 'admin' (default both)
+  const appMode = window.APP_MODE || 'both';
+  if (appMode === 'user') {
+    const adminTab = document.querySelector('.tab[data-tab="admin"]');
+    if (adminTab) adminTab.style.display = 'none';
+    $('#form-admin-login').classList.add('hidden');
+    $('#form-user-login').classList.remove('hidden');
+  } else if (appMode === 'admin') {
+    const userTab = document.querySelector('.tab[data-tab="user"]');
+    if (userTab) userTab.style.display = 'none';
+    $('#form-user-login').classList.add('hidden');
+    $('#form-admin-login').classList.remove('hidden');
     $$('.tab').forEach(x=>x.classList.remove('active'));
-    t.classList.add('active');
-    const tab = t.dataset.tab;
-    $('#form-user-login').classList.toggle('hidden', tab!=='user');
-    $('#form-admin-login').classList.toggle('hidden', tab!=='admin');
-  });
+    const adminTab = document.querySelector('.tab[data-tab="admin"]');
+    if (adminTab) adminTab.classList.add('active');
+  } else {
+    // both mode: tab click handlers
+    $$('.tab').forEach(t=> t.onclick = ()=>{
+      $$('.tab').forEach(x=>x.classList.remove('active'));
+      t.classList.add('active');
+      const tab = t.dataset.tab;
+      $('#form-user-login').classList.toggle('hidden', tab!=='user');
+      $('#form-admin-login').classList.toggle('hidden', tab!=='admin');
+    });
+  }
   $('#form-user-login').addEventListener('submit', e=>{ e.preventDefault(); doUserLogin(); });
   $('#form-admin-login').addEventListener('submit', e=>{ e.preventDefault(); doAdminLogin(); });
   $('#logout-btn').onclick = logout;
