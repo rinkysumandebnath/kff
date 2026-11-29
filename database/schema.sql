@@ -58,14 +58,6 @@ CREATE TABLE IF NOT EXISTS game_rounds (
   UNIQUE(round_code, round_date)
 );
 
-CREATE TABLE IF NOT EXISTS tips (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  text TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'draft',  -- draft | published
-  created_at TEXT NOT NULL,
-  published_at TEXT
-);
-
 CREATE TABLE IF NOT EXISTS game_plays (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   play_uid TEXT NOT NULL UNIQUE,    -- public play id

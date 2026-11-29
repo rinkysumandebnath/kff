@@ -61,14 +61,6 @@ create table if not exists public.game_rounds (
   unique (round_code, round_date)
 );
 
-create table if not exists public.tips (
-  id uuid primary key default gen_random_uuid(),
-  text text not null,
-  status text not null default 'draft' check (status in ('draft','published')),
-  created_at timestamptz not null default now(),
-  published_at timestamptz
-);
-
 -- game_plays
 create table if not exists public.game_plays (
   id uuid primary key default gen_random_uuid(),
