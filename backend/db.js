@@ -49,6 +49,19 @@ class SqliteDB {
       .run('admin', hash, salt, 'Administrator', nowIso());
     console.log('Seeded admin: admin / admin123');
   }
+  async resetAdminPassword(password) {
+    const row = this.db.prepare("SELECT id FROM admins WHERE username='admin'").get();
+    if (!row) {
+      const salt = crypto.randomBytes(16).toString('hex');
+      const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+      this.db.prepare('INSERT INTO admins (username,password_hash,salt,display_name,created_at) VALUES (?,?,?,?,?)')
+        .run('admin', hash, salt, 'Administrator', nowIso());
+      console.log('Seeded admin with reset password');
+      return;
+    }
+    await this.updateAdminPassword(row.id, password);
+    console.log('Admin password reset');
+  }
   async cleanupOldPlays() {
     const cutoff = cleanupCutoff();
     this.db.prepare("DELETE FROM game_plays WHERE created_at < ? AND status IN ('won','lost','cancelled')").run(cutoff);
@@ -419,6 +432,18 @@ class SupabaseDB {
     const hash = crypto.scryptSync('admin123', salt, 64).toString('hex');
     await this._req('POST', 'admins', { body: { username:'admin', password_hash:hash, salt, display_name:'Administrator', created_at: nowIso() } });
     console.log('Seeded admin: admin / admin123');
+  }
+  async resetAdminPassword(password) {
+    const rows = await this._req('GET', 'admins', { query: '?username=eq.admin&select=id' });
+    if (!rows || !rows.length) {
+      const salt = crypto.randomBytes(16).toString('hex');
+      const hash = crypto.scryptSync(password, salt, 64).toString('hex');
+      await this._req('POST', 'admins', { body: { username:'admin', password_hash:hash, salt, display_name:'Administrator', created_at: nowIso() } });
+      console.log('Seeded admin with reset password');
+      return;
+    }
+    await this.updateAdminPassword(rows[0].id, password);
+    console.log('Admin password reset');
   }
   async cleanupOldPlays() {
     const cutoff = cleanupCutoff();

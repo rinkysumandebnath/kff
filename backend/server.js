@@ -35,6 +35,10 @@ const ADMIN_DEFAULT_PASS = 'admin123';
 (async () => {
   await db.init();
   await db.seedAdmin();
+  if (process.env.RESET_ADMIN_PASSWORD) {
+    await db.resetAdminPassword(process.env.RESET_ADMIN_PASSWORD);
+    console.log('Admin password reset from RESET_ADMIN_PASSWORD env var');
+  }
   await db.ensureTodayRounds();
   await db.closeExpiredRounds();
   await db.cleanupOldPlays();
