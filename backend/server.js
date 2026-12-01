@@ -40,11 +40,12 @@ const ADMIN_DEFAULT_PASS = 'admin123';
   await db.cleanupOldPlays();
   // await db.cleanupOldResults(); // only run on schedule, not on startup
   // weekly cleanup of play history older than 7 days: every Sunday 23:50 IST
+  // (cap setTimeout delay to avoid 32-bit overflow -> infinite tight loop)
+  const MAX_TIMEOUT_MS = 2147483647;
   function scheduleWeeklyCleanup() {
     const now = new Date();
     const istNow = new Date(now.getTime() + 5.5*60*60*1000);
     const day = istNow.getUTCDay(); // 0 = Sunday
-    // days until next Sunday (0 if today is Sunday and time not passed yet)
     let daysUntil = (7 - day) % 7;
     const targetUtcMsForToday = Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate(), 23, 50, 0, 0) - 5.5*60*60*1000;
     if (daysUntil === 0 && targetUtcMsForToday <= now.getTime()) {
@@ -52,10 +53,13 @@ const ADMIN_DEFAULT_PASS = 'admin123';
     }
     const nextTargetUtc = targetUtcMsForToday + daysUntil * 24 * 60 * 60 * 1000;
     const delay = Math.max(1000, nextTargetUtc - now.getTime());
+    const safeDelay = Math.min(delay, MAX_TIMEOUT_MS);
     setTimeout(() => {
-      db.cleanupOldPlays().catch(()=>{});
+      if (Date.now() >= nextTargetUtc) {
+        db.cleanupOldPlays().catch(()=>{});
+      }
       scheduleWeeklyCleanup();
-    }, delay);
+    }, safeDelay);
   }
   scheduleWeeklyCleanup();
 
@@ -63,11 +67,9 @@ const ADMIN_DEFAULT_PASS = 'admin123';
   function scheduleMonthlyCleanup() {
     const now = new Date();
     const istNow = new Date(now.getTime() + 5.5*60*60*1000);
-    // last day of current month
     const lastDay = new Date(Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth() + 1, 0)).getUTCDate();
     let targetUtc = Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), lastDay, 23, 50, 0, 0) - 5.5*60*60*1000;
     if (targetUtc <= now.getTime()) {
-      // move to last day of next month
       const nextMonth = istNow.getUTCMonth() + 1;
       const nextYear = nextMonth > 11 ? istNow.getUTCFullYear() + 1 : istNow.getUTCFullYear();
       const nm = nextMonth > 11 ? 0 : nextMonth;
@@ -75,10 +77,13 @@ const ADMIN_DEFAULT_PASS = 'admin123';
       targetUtc = Date.UTC(nextYear, nm, lastDayNext, 23, 50, 0, 0) - 5.5*60*60*1000;
     }
     const delay = Math.max(1000, targetUtc - now.getTime());
+    const safeDelay = Math.min(delay, MAX_TIMEOUT_MS);
     setTimeout(() => {
-      db.cleanupOldResults().catch(()=>{});
+      if (Date.now() >= targetUtc) {
+        db.cleanupOldResults().catch(()=>{});
+      }
       scheduleMonthlyCleanup();
-    }, delay);
+    }, safeDelay);
   }
   scheduleMonthlyCleanup();
 })();

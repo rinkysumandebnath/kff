@@ -7,7 +7,7 @@ const API_BASES = (() => {
   return list.filter(b => b !== undefined && b !== null);
 })();
 let basePromise = null;
-function probeBase(base, ms = 4000){
+function probeBase(base, ms = 8000){
   return new Promise(resolve => {
     let settled = false;
     const done = ok => { if (!settled) { settled = true; resolve(ok); } };
@@ -22,7 +22,7 @@ function resolveBase(){
   if (!basePromise) {
     basePromise = (async () => {
       for (const b of API_BASES) { if (await probeBase(b)) return b; }
-      return API_BASES[0] || '';
+      return API_BASES[API_BASES.length - 1] || '';
     })();
   }
   return basePromise;
